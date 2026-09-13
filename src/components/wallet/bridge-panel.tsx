@@ -189,14 +189,14 @@ export function BridgePanel({
       setStatus("");
 
       const provider = getProvider(fromChain);
-      const value = BigInt(quote.transactionRequest.value ?? "0x0");
+      const value = BigInt(freshQuote.transactionRequest.value ?? "0x0");
       let hash: string;
 
       if (isLedger) {
         if (fromAsset.kind === "erc20") {
           const c = new Contract(fromAsset.token.address, ERC20_APPROVE_ABI, provider);
-          const current: bigint = await c.allowance(from, quote.estimate.approvalAddress);
-          const required = BigInt(quote.estimate.fromAmount);
+          const current: bigint = await c.allowance(from, freshQuote.estimate.approvalAddress);
+          const required = BigInt(freshQuote.estimate.fromAmount);
           if (current < required) {
             setStatus("Connecting to Ledger for approval…");
             const { eth } = await connectLedger();
@@ -206,12 +206,12 @@ export function BridgePanel({
               const zeroTx = await ledgerSendRaw({
                 eth, index: ledgerIndex!, chainId: fromChain,
                 to: fromAsset.token.address, value: 0n,
-                data: c.interface.encodeFunctionData("approve", [quote.estimate.approvalAddress, 0n]),
+                data: c.interface.encodeFunctionData("approve", [freshQuote.estimate.approvalAddress, 0n]),
               });
               setStatus("Waiting for reset to confirm…");
               await zeroTx.wait();
             }
-            const data = c.interface.encodeFunctionData("approve", [quote.estimate.approvalAddress, required]);
+            const data = c.interface.encodeFunctionData("approve", [freshQuote.estimate.approvalAddress, required]);
             setStatus("Approve on device…");
             const approveTx = await ledgerSendRaw({
               eth, index: ledgerIndex!, chainId: fromChain,
@@ -227,9 +227,9 @@ export function BridgePanel({
         setStatus("Confirm bridge on device…");
         const tx = await ledgerSendRaw({
           eth, index: ledgerIndex!, chainId: fromChain,
-          to: quote.transactionRequest.to,
+          to: freshQuote.transactionRequest.to,
           value,
-          data: quote.transactionRequest.data,
+          data: freshQuote.transactionRequest.data,
         });
         hash = tx.hash;
       } else {
@@ -237,24 +237,24 @@ export function BridgePanel({
         const wallet = new EthWallet(privateKey, provider);
         if (fromAsset.kind === "erc20") {
           const c = new Contract(fromAsset.token.address, ERC20_APPROVE_ABI, wallet);
-          const current: bigint = await c.allowance(from, quote.estimate.approvalAddress);
-          const required = BigInt(quote.estimate.fromAmount);
+          const current: bigint = await c.allowance(from, freshQuote.estimate.approvalAddress);
+          const required = BigInt(freshQuote.estimate.fromAmount);
           if (current < required) {
             if (current > 0n) {
               setStatus("Resetting existing allowance…");
-              const zeroTx = await c.approve(quote.estimate.approvalAddress, 0n);
+              const zeroTx = await c.approve(freshQuote.estimate.approvalAddress, 0n);
               await zeroTx.wait();
             }
             setStatus("Sending approval…");
-            const approveTx = await c.approve(quote.estimate.approvalAddress, required);
+            const approveTx = await c.approve(freshQuote.estimate.approvalAddress, required);
             await approveTx.wait();
           }
 
         }
         setStatus("Broadcasting bridge transaction…");
         const tx = await wallet.sendTransaction({
-          to: quote.transactionRequest.to,
-          data: quote.transactionRequest.data,
+          to: freshQuote.transactionRequest.to,
+          data: freshQuote.transactionRequest.data,
           value,
         });
         hash = tx.hash;
