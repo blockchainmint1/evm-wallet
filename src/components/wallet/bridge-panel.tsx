@@ -266,7 +266,12 @@ export function BridgePanel({
       setAmount("");
       setQuote(null);
     } catch (e) {
-      toast.error((e as Error).message);
+      const err = e as Error & { code?: string };
+      const msg =
+        err.code === "CALL_EXCEPTION"
+          ? "The bridge contract rejected this route during simulation — it likely just expired. Your funds didn't move; try again for a fresh route."
+          : err.message;
+      toast.error(msg);
     } finally {
       setBusy(false);
       setStatus("");
