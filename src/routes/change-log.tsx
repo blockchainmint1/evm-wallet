@@ -12,6 +12,14 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.10.7",
+    date: "2026-09-13",
+    changes: [
+      "Fixed failed bridges (execution reverted on the bridge contract): the route is re-fetched at the moment you sign so stale calldata is never broadcast",
+      "If a route still reverts in simulation, the error now explains the quote expired and that no funds moved",
+    ],
+  },
+  {
     version: "v1.10.6",
     date: "2026-09-02",
     changes: [
