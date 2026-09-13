@@ -163,7 +163,7 @@ export function BridgePanel({
   const insufficient = rawAmount != null && fromBal != null && Number(amount) > Number(fromBal);
 
   async function doBridge() {
-    if (!quote) return;
+    if (!quote || !rawAmount) return;
     const to = CHAINS[toChain];
     if (!confirm(
       `Bridge ${amount} ${sym(fromAsset, fromChain)} from ${CHAINS[fromChain].name} to ~${Number(receiveDisplay).toLocaleString(undefined, { maximumFractionDigits: 6 })} ${sym(toAsset, toChain)} on ${to.name}?`
@@ -172,6 +172,22 @@ export function BridgePanel({
     setBusy(true);
     setStatus("");
     try {
+      // LI.FI bridge quotes (esp. Polymer routes) expire quickly — re-quote at
+      // send time so we never sign a stale calldata payload that reverts on-chain.
+      setStatus("Refreshing route…");
+      const freshQuote = await getBridgeQuote({
+        data: {
+          fromChain, toChain,
+          fromToken: addr(fromAsset),
+          toToken: addr(toAsset),
+          fromAmount: rawAmount.toString(),
+          fromAddress: from,
+          toAddress: recipient.trim(),
+        },
+      });
+      setQuote(freshQuote);
+      setStatus("");
+
       const provider = getProvider(fromChain);
       const value = BigInt(quote.transactionRequest.value ?? "0x0");
       let hash: string;
