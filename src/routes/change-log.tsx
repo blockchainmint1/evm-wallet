@@ -12,6 +12,14 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.10.8",
+    date: "2026-09-30",
+    changes: [
+      "New Blocklist tool (linked in the footer): paste a list of addresses and check each one against the USDC blocklist on Ethereum, Base, Polygon, or BSC before you send",
+      "Flags blocked addresses so you can remove them — one blocked recipient makes the whole USDC transfer fail",
+    ],
+  },
+  {
     version: "v1.10.7",
     date: "2026-09-13",
     changes: [

@@ -16,6 +16,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ManifestoRouteImport } from './routes/manifesto'
 import { Route as LedgerRouteImport } from './routes/ledger'
 import { Route as ChangeLogRouteImport } from './routes/change-log'
+import { Route as BlacklistCheckRouteImport } from './routes/blacklist-check'
 import { Route as BalancesRouteImport } from './routes/balances'
 import { Route as ApiRouteImport } from './routes/api'
 import { Route as IndexRouteImport } from './routes/index'
@@ -59,6 +60,11 @@ const ChangeLogRoute = ChangeLogRouteImport.update({
   path: '/change-log',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlacklistCheckRoute = BlacklistCheckRouteImport.update({
+  id: '/blacklist-check',
+  path: '/blacklist-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BalancesRoute = BalancesRouteImport.update({
   id: '/balances',
   path: '/balances',
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api': typeof ApiRouteWithChildren
   '/balances': typeof BalancesRoute
+  '/blacklist-check': typeof BlacklistCheckRoute
   '/change-log': typeof ChangeLogRoute
   '/ledger': typeof LedgerRoute
   '/manifesto': typeof ManifestoRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api': typeof ApiRouteWithChildren
   '/balances': typeof BalancesRoute
+  '/blacklist-check': typeof BlacklistCheckRoute
   '/change-log': typeof ChangeLogRoute
   '/ledger': typeof LedgerRoute
   '/manifesto': typeof ManifestoRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/api': typeof ApiRouteWithChildren
   '/balances': typeof BalancesRoute
+  '/blacklist-check': typeof BlacklistCheckRoute
   '/change-log': typeof ChangeLogRoute
   '/ledger': typeof LedgerRoute
   '/manifesto': typeof ManifestoRoute
@@ -150,6 +159,7 @@ export interface FileRouteTypes {
     | '/'
     | '/api'
     | '/balances'
+    | '/blacklist-check'
     | '/change-log'
     | '/ledger'
     | '/manifesto'
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/'
     | '/api'
     | '/balances'
+    | '/blacklist-check'
     | '/change-log'
     | '/ledger'
     | '/manifesto'
@@ -182,6 +193,7 @@ export interface FileRouteTypes {
     | '/'
     | '/api'
     | '/balances'
+    | '/blacklist-check'
     | '/change-log'
     | '/ledger'
     | '/manifesto'
@@ -199,6 +211,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiRoute: typeof ApiRouteWithChildren
   BalancesRoute: typeof BalancesRoute
+  BlacklistCheckRoute: typeof BlacklistCheckRoute
   ChangeLogRoute: typeof ChangeLogRoute
   LedgerRoute: typeof LedgerRoute
   ManifestoRoute: typeof ManifestoRoute
@@ -259,6 +272,13 @@ declare module '@tanstack/react-router' {
       path: '/change-log'
       fullPath: '/change-log'
       preLoaderRoute: typeof ChangeLogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blacklist-check': {
+      id: '/blacklist-check'
+      path: '/blacklist-check'
+      fullPath: '/blacklist-check'
+      preLoaderRoute: typeof BlacklistCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/balances': {
@@ -329,6 +349,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiRoute: ApiRouteWithChildren,
   BalancesRoute: BalancesRoute,
+  BlacklistCheckRoute: BlacklistCheckRoute,
   ChangeLogRoute: ChangeLogRoute,
   LedgerRoute: LedgerRoute,
   ManifestoRoute: ManifestoRoute,
