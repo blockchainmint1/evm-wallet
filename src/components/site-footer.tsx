@@ -29,6 +29,8 @@ export function SiteFooter() {
           <span aria-hidden>·</span>
           <Link to="/balances" className="hover:text-foreground">Balances</Link>
           <span aria-hidden>·</span>
+          <Link to="/blacklist-check" className="hover:text-foreground">Blocklist</Link>
+          <span aria-hidden>·</span>
           <a
             href="https://texitcoin.org/build"
             target="_blank"
