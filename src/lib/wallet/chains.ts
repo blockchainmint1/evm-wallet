@@ -88,7 +88,7 @@ export const CHAINS: Record<ChainId, ChainInfo> = {
     symbol: "ZCU",
     rpc: "/api/public/zerochill-rpc",
     rpcs: ["/api/public/zerochill-rpc"],
-    explorer: "https://scan.zerochill.com",
+    explorer: "https://mempool.zerochill.com",
     tokens: [],
   },
 };
