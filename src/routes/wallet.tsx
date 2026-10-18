@@ -64,7 +64,14 @@ import { SignPanel } from "@/components/wallet/sign-panel";
 
 
 export const Route = createFileRoute("/wallet")({
-  head: () => ({ meta: [{ title: "Wallet — EVM Wallet" }] }),
+  head: () => ({ meta: [
+    { title: "Wallet — Honest Money EVM Wallet" },
+    { name: "description", content: "Manage EVM balances, send tokens, and sign with your selected Ledger account." },
+    { property: "og:title", content: "Wallet — Honest Money EVM Wallet" },
+    { property: "og:description", content: "Manage EVM balances, send tokens, and sign with your selected Ledger account." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: WalletPage,
 });
 
@@ -99,7 +106,7 @@ function WalletPage() {
       return deriveAddresses(secret.value, addressCount, 0);
     }
     if (secret.kind === "ledger") {
-      return deriveAddressesFromXpub(secret.value, addressCount, 0);
+      return deriveAddressesFromXpub(secret.value, addressCount, 0, ledgerAccountIndex);
     }
     const addr = new EthWallet(secret.value).address;
     return [{ index: 0, address: addr, path: "imported" }];
@@ -261,6 +268,7 @@ function WalletPage() {
                   privateKey={privateKey}
                   from={currentAddress}
                   ledgerIndex={isLedger ? effectiveIndex : null}
+                  ledgerAccountIndex={ledgerAccountIndex}
                 />
               </TabsContent>
               <TabsContent value="swap">
@@ -269,6 +277,7 @@ function WalletPage() {
                   privateKey={privateKey}
                   from={currentAddress}
                   ledgerIndex={isLedger ? effectiveIndex : null}
+                  ledgerAccountIndex={ledgerAccountIndex}
                 />
               </TabsContent>
               <TabsContent value="bridge">
@@ -277,6 +286,7 @@ function WalletPage() {
                   privateKey={privateKey}
                   from={currentAddress}
                   ledgerIndex={isLedger ? effectiveIndex : null}
+                  ledgerAccountIndex={ledgerAccountIndex}
                 />
               </TabsContent>
 
@@ -286,6 +296,7 @@ function WalletPage() {
                   privateKey={privateKey}
                   from={currentAddress}
                   ledgerIndex={isLedger ? effectiveIndex : null}
+                  ledgerAccountIndex={ledgerAccountIndex}
                 />
               </TabsContent>
               <TabsContent value="sign">
@@ -293,6 +304,7 @@ function WalletPage() {
                   privateKey={privateKey}
                   from={currentAddress}
                   ledgerIndex={isLedger ? effectiveIndex : null}
+                  ledgerAccountIndex={ledgerAccountIndex}
                 />
               </TabsContent>
               {isHd && (
@@ -490,11 +502,13 @@ function SendPanel({
   privateKey,
   from,
   ledgerIndex,
+  ledgerAccountIndex,
 }: {
   chainId: ChainId;
   privateKey: string | null;
   from: string;
   ledgerIndex: number | null;
+  ledgerAccountIndex: number;
 }) {
   const chain = CHAINS[chainId];
   const { tokens: tokenList } = useCustomTokens(chainId);
@@ -566,13 +580,13 @@ function SendPanel({
     setStatus("");
     try {
       let tx;
-      if (isLedger) {
+      if (ledgerIndex !== null) {
         setStatus("Connecting to Ledger…");
         const { eth } = await connectLedger();
         setStatus("Awaiting confirmation on device…");
         tx = assetIdx === "native"
-          ? await ledgerSendNative({ eth, index: ledgerIndex!, chainId, to: to.trim(), amount })
-          : await ledgerSendToken({ eth, index: ledgerIndex!, chainId, token: tokenList[Number(assetIdx)], to: to.trim(), amount });
+          ? await ledgerSendNative({ eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId, to: to.trim(), amount })
+          : await ledgerSendToken({ eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId, token: tokenList[Number(assetIdx)], to: to.trim(), amount });
       } else {
         if (!privateKey) throw new Error("No signing key available");
         tx = assetIdx === "native"
@@ -710,11 +724,13 @@ function MultiSendPanel({
   privateKey,
   from,
   ledgerIndex,
+  ledgerAccountIndex,
 }: {
   chainId: ChainId;
   privateKey: string | null;
   from: string;
   ledgerIndex: number | null;
+  ledgerAccountIndex: number;
 }) {
   const chain = CHAINS[chainId];
   const { tokens: tokenList } = useCustomTokens(chainId);
@@ -829,12 +845,12 @@ function MultiSendPanel({
     setStatus("");
     try {
       let tx;
-      if (isLedger) {
+      if (ledgerIndex !== null) {
         setStatus("Awaiting Ledger approval…");
         const { eth } = await connectLedger();
         const { data, value } = encodeApprove(disperseAddr, amount);
         tx = await ledgerSendRaw({
-          eth, index: ledgerIndex!, chainId,
+          eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId,
           to: selectedToken.address, value, data,
         });
       } else {
@@ -881,12 +897,12 @@ function MultiSendPanel({
     try {
       let tx;
       if (isNative) {
-        if (isLedger) {
+        if (ledgerIndex !== null) {
           setStatus("Awaiting Ledger (Blind Signing required for Disperse)…");
           const { eth } = await connectLedger();
           const { data, value } = encodeDisperseEther(recipients, values);
           tx = await ledgerSendRaw({
-            eth, index: ledgerIndex!, chainId,
+            eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId,
             to: disperseAddr, value, data,
           });
         } else {
@@ -896,12 +912,12 @@ function MultiSendPanel({
         }
       } else {
         if (!selectedToken) throw new Error("No token selected");
-        if (isLedger) {
+        if (ledgerIndex !== null) {
           setStatus("Awaiting Ledger (Blind Signing required for Disperse)…");
           const { eth } = await connectLedger();
           const { data, value } = encodeDisperseToken(selectedToken.address, recipients, values);
           tx = await ledgerSendRaw({
-            eth, index: ledgerIndex!, chainId,
+            eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId,
             to: disperseAddr, value, data,
           });
         } else {
@@ -1238,7 +1254,7 @@ function ScanPanel({
 
   const addresses = useMemo(() => {
     if (secret.kind === "mnemonic") return deriveAddresses(secret.value, scanCount, 0);
-    if (secret.kind === "ledger") return deriveAddressesFromXpub(secret.value, scanCount, 0);
+    if (secret.kind === "ledger") return deriveAddressesFromXpub(secret.value, scanCount, 0, getLedgerAccountIndexFromXpub(secret.value));
     return [];
   }, [secret, scanCount]);
 
@@ -1303,8 +1319,8 @@ function ScanPanel({
       setStatus("Awaiting Ledger confirmation…");
       const { eth } = await connectLedger();
       return asset === "native"
-        ? await ledgerSendNative({ eth, index: row.index, chainId, to: destination.trim(), amount })
-        : await ledgerSendToken({ eth, index: row.index, chainId, token: asset, to: destination.trim(), amount });
+        ? await ledgerSendNative({ eth, index: row.index, accountIndex: getLedgerAccountIndexFromXpub(secret.value), from: row.address, chainId, to: destination.trim(), amount })
+        : await ledgerSendToken({ eth, index: row.index, accountIndex: getLedgerAccountIndexFromXpub(secret.value), from: row.address, chainId, token: asset, to: destination.trim(), amount });
     } else if (secret.kind === "mnemonic") {
       const pk = derivePrivateKey(secret.value, row.index);
       setStatus("Signing & broadcasting…");
@@ -1670,7 +1686,7 @@ function FundGasPanel({
         setStatus("Awaiting Ledger confirmation (Blind Signing required for Disperse)…");
         const { eth } = await connectLedger();
         const { data, value } = encodeDisperseEther(recipients, values);
-        tx = await ledgerSendRaw({ eth, index: 0, chainId, to: disperseAddr, value, data });
+        tx = await ledgerSendRaw({ eth, index: 0, accountIndex: getLedgerAccountIndexFromXpub(secret.value), from: deriveAddressesFromXpub(secret.value, 1)[0].address, chainId, to: disperseAddr, value, data });
       } else if (secret.kind === "mnemonic") {
         const pk = derivePrivateKey(secret.value, 0);
         setStatus("Signing & broadcasting…");

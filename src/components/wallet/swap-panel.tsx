@@ -39,11 +39,13 @@ export function SwapPanel({
   privateKey,
   from,
   ledgerIndex,
+  ledgerAccountIndex,
 }: {
   chainId: ChainId;
   privateKey: string | null;
   from: string;
   ledgerIndex: number | null;
+  ledgerAccountIndex: number;
 }) {
   const chain = CHAINS[chainId];
   const supported = SWAP_CHAINS.includes(chainId);
@@ -152,7 +154,7 @@ export function SwapPanel({
       const provider = getProvider(chainId);
       const value = BigInt(quote.transactionRequest.value ?? "0x0");
 
-      if (isLedger) {
+      if (ledgerIndex !== null) {
         // Approval on Ledger (if needed).
         if (fromAsset.kind === "erc20") {
           const c = new Contract(fromAsset.token.address, ERC20_APPROVE_ABI, provider);
@@ -167,7 +169,7 @@ export function SwapPanel({
             if (current > 0n) {
               setStatus("Reset allowance on device…");
               const zeroTx = await ledgerSendRaw({
-                eth, index: ledgerIndex!, chainId,
+                eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId,
                 to: fromAsset.token.address, value: 0n,
                 data: iface.encodeFunctionData("approve", [quote.estimate.approvalAddress, 0n]),
               });
@@ -177,7 +179,7 @@ export function SwapPanel({
             const data = iface.encodeFunctionData("approve", [quote.estimate.approvalAddress, required]);
             setStatus("Approve on device…");
             const approveTx = await ledgerSendRaw({
-              eth, index: ledgerIndex!, chainId,
+              eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId,
               to: fromAsset.token.address, value: 0n, data,
             });
             setStatus("Waiting for approval to confirm…");
@@ -189,7 +191,7 @@ export function SwapPanel({
         const { eth } = await connectLedger();
         setStatus("Confirm swap on device…");
         const tx = await ledgerSendRaw({
-          eth, index: ledgerIndex!, chainId,
+          eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId,
           to: quote.transactionRequest.to,
           value,
           data: quote.transactionRequest.data,

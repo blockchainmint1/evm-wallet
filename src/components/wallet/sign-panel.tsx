@@ -18,10 +18,12 @@ export function SignPanel({
   privateKey,
   from,
   ledgerIndex,
+  ledgerAccountIndex,
 }: {
   privateKey: string | null;
   from: string;
   ledgerIndex: number | null;
+  ledgerAccountIndex: number;
 }) {
   const [message, setMessage] = useState("");
   const [typed, setTyped] = useState("");
@@ -47,7 +49,7 @@ export function SignPanel({
       if (ledgerIndex !== null) {
         toast.info("Confirm the message on your Ledger");
         const { eth } = await connectLedger();
-        const sig = await ledgerSignMessage({ eth, index: ledgerIndex, message: payload });
+        const sig = await ledgerSignMessage({ eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, message: payload });
         setSignature(sig);
         setSignedMessage(payload);
       } else if (privateKey) {
@@ -72,7 +74,7 @@ export function SignPanel({
       if (ledgerIndex !== null) {
         toast.info("Confirm the typed data on your Ledger");
         const { eth } = await connectLedger();
-        const sig = await ledgerSignTypedData({ eth, index: ledgerIndex, json: typed });
+        const sig = await ledgerSignTypedData({ eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, json: typed });
         setSignature(sig);
       } else if (privateKey) {
         const parsed = JSON.parse(typed);
