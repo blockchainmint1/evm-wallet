@@ -326,6 +326,8 @@ export const Route = createFileRoute("/change-log")({
       { name: "description", content: "Version history and updates for the EVM Wallet." },
       { property: "og:title", content: "Changelog — EVM Wallet" },
       { property: "og:description", content: "Version history and updates for the EVM Wallet." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ChangeLogPage,
