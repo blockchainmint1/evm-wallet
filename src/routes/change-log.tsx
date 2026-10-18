@@ -12,6 +12,15 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.10.9",
+    date: "2026-10-18",
+    changes: [
+      "Fixed Ledger sends using account 0 instead of the selected Ledger Live account; applies to sends, swaps, bridges, batch sends, sweeps, and message signing",
+      "Ledger now checks that the device address matches the selected wallet before signing",
+      "Fixed Ledger account numbers decoded from extended public keys",
+    ],
+  },
+  {
     version: "v1.10.8",
     date: "2026-09-30",
     changes: [

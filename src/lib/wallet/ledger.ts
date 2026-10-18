@@ -193,6 +193,7 @@ import { CHAINS } from "./chains";
 import { getProvider } from "./rpc";
 import { getFeeFields } from "./fees";
 import { reserveNonce } from "./nonce";
+import { assertLedgerAddress, ledgerAddressPath } from "./ledger-path";
 
 export const LEDGER_ACCOUNT_PATH = "44'/60'/0'";
 export const LEDGER_PARENT_PATH = "44'/60'";
@@ -270,7 +271,7 @@ export function getLedgerAccountIndexFromXpub(xpub: string): number {
   const childNumber =
     (bytes[9] << 24) | (bytes[10] << 16) | (bytes[11] << 8) | bytes[12];
   // Remove hardened bit
-  return childNumber - 0x80000000;
+  return (childNumber >>> 0) - 0x80000000;
 }
 
 // ---------- connection ----------
@@ -457,14 +458,17 @@ async function buildTx(opts: {
 export async function ledgerSendNative(opts: {
   eth: EthType;
   index: number;
+  accountIndex: number;
+  from: string;
   chainId: ChainId;
   to: string;
   amount: string;
 }) {
   const chain = CHAINS[opts.chainId];
   const provider = getProvider(opts.chainId);
-  const path = `44'/60'/0'/0/${opts.index}`;
+  const path = ledgerAddressPath(opts.accountIndex, opts.index);
   const { address: from } = await opts.eth.getAddress(path, false, false);
+  assertLedgerAddress(from, opts.from);
   const tx = await buildTx({
     provider,
     chainKey: opts.chainId,
@@ -483,6 +487,8 @@ export async function ledgerSendNative(opts: {
 export async function ledgerSendRaw(opts: {
   eth: EthType;
   index: number;
+  accountIndex: number;
+  from: string;
   chainId: ChainId;
   to: string;
   value: bigint;
@@ -490,8 +496,9 @@ export async function ledgerSendRaw(opts: {
 }) {
   const chain = CHAINS[opts.chainId];
   const provider = getProvider(opts.chainId);
-  const path = `44'/60'/0'/0/${opts.index}`;
+  const path = ledgerAddressPath(opts.accountIndex, opts.index);
   const { address: from } = await opts.eth.getAddress(path, false, false);
+  assertLedgerAddress(from, opts.from);
   const tx = await buildTx({
     provider,
     chainKey: opts.chainId,
@@ -508,6 +515,8 @@ export async function ledgerSendRaw(opts: {
 export async function ledgerSendToken(opts: {
   eth: EthType;
   index: number;
+  accountIndex: number;
+  from: string;
   chainId: ChainId;
   token: TokenInfo;
   to: string;
@@ -515,8 +524,9 @@ export async function ledgerSendToken(opts: {
 }) {
   const chain = CHAINS[opts.chainId];
   const provider = getProvider(opts.chainId);
-  const path = `44'/60'/0'/0/${opts.index}`;
+  const path = ledgerAddressPath(opts.accountIndex, opts.index);
   const { address: from } = await opts.eth.getAddress(path, false, false);
+  assertLedgerAddress(from, opts.from);
   const iface = new Contract(opts.token.address, ERC20_TRANSFER_ABI).interface;
   const data = iface.encodeFunctionData("transfer", [
     opts.to,
@@ -586,8 +596,10 @@ async function signAndBroadcast(
 }
 
 /** Sign a personal (EIP-191) message with a derived Ledger address. */
-export async function ledgerSignMessage(opts: { eth: EthType; index: number; message: string }) {
-  const path = `44'/60'/0'/0/${opts.index}`;
+export async function ledgerSignMessage(opts: { eth: EthType; index: number; accountIndex: number; from: string; message: string }) {
+  const path = ledgerAddressPath(opts.accountIndex, opts.index);
+  const { address } = await opts.eth.getAddress(path, false, false);
+  assertLedgerAddress(address, opts.from);
   const hex = hexlify(toUtf8Bytes(opts.message)).slice(2);
   const sig = await opts.eth.signPersonalMessage(path, hex);
   const v = typeof sig.v === "number" ? sig.v : parseInt(String(sig.v), 16);
@@ -595,8 +607,10 @@ export async function ledgerSignMessage(opts: { eth: EthType; index: number; mes
 }
 
 /** Sign an EIP-712 typed data payload with a derived Ledger address. */
-export async function ledgerSignTypedData(opts: { eth: EthType; index: number; json: string }) {
-  const path = `44'/60'/0'/0/${opts.index}`;
+export async function ledgerSignTypedData(opts: { eth: EthType; index: number; accountIndex: number; from: string; json: string }) {
+  const path = ledgerAddressPath(opts.accountIndex, opts.index);
+  const { address } = await opts.eth.getAddress(path, false, false);
+  assertLedgerAddress(address, opts.from);
   const parsed = JSON.parse(opts.json);
   const sig = await opts.eth.signEIP712Message(path, parsed);
   const v = typeof sig.v === "number" ? sig.v : parseInt(String(sig.v), 16);

@@ -42,11 +42,13 @@ export function BridgePanel({
   privateKey,
   from,
   ledgerIndex,
+  ledgerAccountIndex,
 }: {
   chainId: ChainId;
   privateKey: string | null;
   from: string;
   ledgerIndex: number | null;
+  ledgerAccountIndex: number;
 }) {
   const supported = BRIDGE_CHAINS.includes(chainId as BridgeChain);
   const fromChain = chainId as BridgeChain;
@@ -192,7 +194,7 @@ export function BridgePanel({
       const value = BigInt(freshQuote.transactionRequest.value ?? "0x0");
       let hash: string;
 
-      if (isLedger) {
+      if (ledgerIndex !== null) {
         if (fromAsset.kind === "erc20") {
           const c = new Contract(fromAsset.token.address, ERC20_APPROVE_ABI, provider);
           const current: bigint = await c.allowance(from, freshQuote.estimate.approvalAddress);
@@ -204,7 +206,7 @@ export function BridgePanel({
               // USDT-style tokens revert unless allowance is cleared first.
               setStatus("Reset allowance on device…");
               const zeroTx = await ledgerSendRaw({
-                eth, index: ledgerIndex!, chainId: fromChain,
+                eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId: fromChain,
                 to: fromAsset.token.address, value: 0n,
                 data: c.interface.encodeFunctionData("approve", [freshQuote.estimate.approvalAddress, 0n]),
               });
@@ -214,7 +216,7 @@ export function BridgePanel({
             const data = c.interface.encodeFunctionData("approve", [freshQuote.estimate.approvalAddress, required]);
             setStatus("Approve on device…");
             const approveTx = await ledgerSendRaw({
-              eth, index: ledgerIndex!, chainId: fromChain,
+              eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId: fromChain,
               to: fromAsset.token.address, value: 0n, data,
             });
             setStatus("Waiting for approval to confirm…");
@@ -226,7 +228,7 @@ export function BridgePanel({
         const { eth } = await connectLedger();
         setStatus("Confirm bridge on device…");
         const tx = await ledgerSendRaw({
-          eth, index: ledgerIndex!, chainId: fromChain,
+          eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId: fromChain,
           to: freshQuote.transactionRequest.to,
           value,
           data: freshQuote.transactionRequest.data,
