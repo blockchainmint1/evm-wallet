@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Interface, ZeroAddress, type ContractRunner } from "ethers";
+import { Interface, ZeroAddress, ZeroHash, type ContractRunner } from "ethers";
 import { LIFI_DIAMOND, validateQuote, validateQuoteCalldata, type QuoteIntent } from "./quote-safety";
 
 const wallet = "0xAD72e04902D5B2B259EeB1337f0474Bd86E6a386";
@@ -55,4 +55,48 @@ test("rejects unsupported function even if it points at the LI.FI diamond", asyn
   const iface = new Interface(["function facetAddress(bytes4) view returns(address)"]);
   const runner: ContractRunner = { provider: null, call: async () => iface.encodeFunctionResult("facetAddress", ["0x02Db8a1c2170AEE6cd17715EcD1c567C9B296E2c"]) };
   await assert.rejects(validateQuoteCalldata(validateQuote(q, intent), intent, runner), /supported swap function/);
+});
+
+const bridgeTuple = "(bytes32 transactionId,string bridge,string integrator,address referrer,address sendingAssetId,address receiver,uint256 minAmount,uint256 destinationChainId,bool hasSourceSwaps,bool hasDestinationCall)";
+const polymer = new Interface([`function startBridgeTokensViaPolymerCCTP(${bridgeTuple},(uint256,uint256,bytes32,bytes32,uint32,address,bytes))`]);
+const bridgeInspect = new Interface([
+  "function facetAddress(bytes4) view returns(address)",
+  "function extractMainParameters(bytes) returns(string,address,address,uint256,uint256,bool,bool)",
+  `function extractBridgeData(bytes) returns(${bridgeTuple})`,
+]);
+const baseUsdc = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+const bridgeIntent: QuoteIntent = { ...intent, fromChainId: 8453, fromToken: baseUsdc, fromDecimals: 6, fromAmount: "100000000" };
+function bridgeFixture(hook = "0x", destinationCall = false) {
+  const q = fixture();
+  const bridgeData = [ZeroHash, "polymer", "honest-money", ZeroAddress, baseUsdc, wallet, 100000000n, 1n, false, destinationCall];
+  q.action.fromChainId = 8453;
+  q.action.fromToken = { address: baseUsdc, chainId: 8453, decimals: 6 };
+  q.action.fromAmount = "100000000";
+  q.estimate.fromAmount = "100000000";
+  q.estimate.toAmount = "99990000";
+  q.estimate.toAmountMin = "99989000";
+  q.transactionRequest.chainId = 8453;
+  q.transactionRequest.value = "0x0";
+  q.transactionRequest.data = polymer.encodeFunctionData("startBridgeTokensViaPolymerCCTP", [bridgeData, [10000n, 2000n, ZeroHash, ZeroHash, 1000, wallet, hook]]);
+  const runner: ContractRunner = { provider: null, call: async (tx) => {
+    const method = bridgeInspect.parseTransaction({ data: String(tx.data) })?.name;
+    if (method === "facetAddress") return bridgeInspect.encodeFunctionResult(method, ["0x5E79e8C67CC7FEd03b283E84A5e16500f094B6b5"]);
+    if (method === "extractBridgeData") return bridgeInspect.encodeFunctionResult(method, [bridgeData]);
+    return bridgeInspect.encodeFunctionResult("extractMainParameters", ["polymer", baseUsdc, wallet, 100000000n, 1n, false, destinationCall]);
+  } };
+  return { q, runner };
+}
+test("CCTP review uses maximum-fee delivery floor, not a higher API estimate", async () => {
+  const { q, runner } = bridgeFixture();
+  const safe = validateQuote(q, bridgeIntent);
+  await validateQuoteCalldata(safe, bridgeIntent, runner);
+  assert.equal(safe.estimate.toAmountMin, "99988000");
+});
+test("opaque bridge destination calls are rejected", async () => {
+  const { q, runner } = bridgeFixture("0x", true);
+  await assert.rejects(validateQuoteCalldata(validateQuote(q, bridgeIntent), bridgeIntent, runner), /destination call/);
+});
+test("unexpected bridge hook is rejected", async () => {
+  const { q, runner } = bridgeFixture("0x1234");
+  await assert.rejects(validateQuoteCalldata(validateQuote(q, bridgeIntent), bridgeIntent, runner), /bridge hook/);
 });
