@@ -8,7 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CHAINS, type ChainId, type TokenInfo } from "@/lib/wallet/chains";
-import { getProvider, getNativeBalance, getTokenBalance } from "@/lib/wallet/rpc";
+import { getProvider, getNativeBalance, getTokenBalance, sendWalletTransaction } from "@/lib/wallet/rpc";
+import { validateQuoteCalldata, type QuoteIntent } from "@/lib/wallet/quote-safety";
+import { useRouteReview } from "./route-review-dialog";
 import { getSwapQuote, NATIVE_TOKEN_ADDRESS, type SwapQuote } from "@/lib/wallet/swap.functions";
 import { connectLedger, ledgerSendRaw } from "@/lib/wallet/ledger";
 
@@ -65,6 +67,7 @@ export function SwapPanel({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [balances, setBalances] = useState<Record<string, string>>({});
+  const { requestReview, dialog } = useRouteReview();
 
   const fromAsset = allAssets.find((a) => assetKey(a) === fromKey) ?? allAssets[0];
   const toAsset = allAssets.find((a) => assetKey(a) === toKey) ?? allAssets[0];
@@ -119,6 +122,8 @@ export function SwapPanel({
             toToken: assetAddress(toAsset),
             fromAmount: rawAmount.toString(),
             fromAddress: from,
+            fromDecimals: assetDecimals(fromAsset),
+            toDecimals: assetDecimals(toAsset),
           },
         });
         if (!cancelled) setQuote(q);
@@ -145,21 +150,28 @@ export function SwapPanel({
   }
 
   async function doSwap() {
-    if (!quote) return;
-    if (!confirm(`Swap ${amount} ${assetSymbol(fromAsset, chain)} for ~${Number(receiveDisplay).toLocaleString(undefined, { maximumFractionDigits: 6 })} ${assetSymbol(toAsset, chain)} on ${chain.name}?`)) return;
+    if (!quote || !rawAmount || busy) return;
 
     setBusy(true);
     setStatus("");
     try {
       const provider = getProvider(chainId);
-      const value = BigInt(quote.transactionRequest.value ?? "0x0");
+      const intent: QuoteIntent = { fromChainId: chain.chainId, toChainId: chain.chainId, fromToken: assetAddress(fromAsset), toToken: assetAddress(toAsset), fromDecimals: assetDecimals(fromAsset), toDecimals: assetDecimals(toAsset), fromAmount: rawAmount.toString(), fromAddress: from, toAddress: from };
+      setStatus("Refreshing and checking route…");
+      const freshQuote = await getSwapQuote({ data: { chain: chainId as "ethereum" | "base" | "bsc" | "polygon", ...intent } });
+      await validateQuoteCalldata(freshQuote, intent, provider);
+      setQuote(freshQuote);
+      setStatus("");
+      if (!await requestReview({ quote: freshQuote, source: chain.name, destination: chain.name, send: `${amount} ${assetSymbol(fromAsset, chain)}`, receiveSymbol: assetSymbol(toAsset, chain), receiveDecimals: assetDecimals(toAsset), nativeSymbol: chain.symbol, recipient: from })) return;
+      // Sign the exact object reviewed; never refresh after consent.
+      const value = BigInt(freshQuote.transactionRequest.value);
 
       if (ledgerIndex !== null) {
         // Approval on Ledger (if needed).
         if (fromAsset.kind === "erc20") {
           const c = new Contract(fromAsset.token.address, ERC20_APPROVE_ABI, provider);
-          const current: bigint = await c.allowance(from, quote.estimate.approvalAddress);
-          const required = BigInt(quote.estimate.fromAmount);
+          const current: bigint = await c.allowance(from, freshQuote.estimate.approvalAddress);
+          const required = BigInt(freshQuote.estimate.fromAmount);
           if (current < required) {
             setStatus("Connecting to Ledger for approval…");
             const { eth } = await connectLedger();
@@ -171,12 +183,12 @@ export function SwapPanel({
               const zeroTx = await ledgerSendRaw({
                 eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId,
                 to: fromAsset.token.address, value: 0n,
-                data: iface.encodeFunctionData("approve", [quote.estimate.approvalAddress, 0n]),
+                data: iface.encodeFunctionData("approve", [freshQuote.estimate.approvalAddress, 0n]),
               });
               setStatus("Waiting for reset to confirm…");
               await zeroTx.wait();
             }
-            const data = iface.encodeFunctionData("approve", [quote.estimate.approvalAddress, required]);
+            const data = iface.encodeFunctionData("approve", [freshQuote.estimate.approvalAddress, required]);
             setStatus("Approve on device…");
             const approveTx = await ledgerSendRaw({
               eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId,
@@ -192,9 +204,9 @@ export function SwapPanel({
         setStatus("Confirm swap on device…");
         const tx = await ledgerSendRaw({
           eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId,
-          to: quote.transactionRequest.to,
+          to: freshQuote.transactionRequest.to,
           value,
-          data: quote.transactionRequest.data,
+          data: freshQuote.transactionRequest.data,
         });
         toast.success("Broadcast: " + tx.hash.slice(0, 12) + "…");
         showTxSuccess({ hash: tx.hash, chainId, title: "Swap broadcast" });
@@ -204,26 +216,26 @@ export function SwapPanel({
 
         if (fromAsset.kind === "erc20") {
           const c = new Contract(fromAsset.token.address, ERC20_APPROVE_ABI, wallet);
-          const current: bigint = await c.allowance(from, quote.estimate.approvalAddress);
-          const required = BigInt(quote.estimate.fromAmount);
+          const current: bigint = await c.allowance(from, freshQuote.estimate.approvalAddress);
+          const required = BigInt(freshQuote.estimate.fromAmount);
           if (current < required) {
             if (current > 0n) {
               // USDT-style tokens revert unless allowance is cleared first.
               setStatus("Resetting existing allowance…");
-              const zeroTx = await c.approve(quote.estimate.approvalAddress, 0n);
+              const zeroTx = await sendWalletTransaction(chainId, wallet, await c.approve.populateTransaction(freshQuote.estimate.approvalAddress, 0n));
               await zeroTx.wait();
             }
             setStatus("Sending approval…");
-            const approveTx = await c.approve(quote.estimate.approvalAddress, required);
+            const approveTx = await sendWalletTransaction(chainId, wallet, await c.approve.populateTransaction(freshQuote.estimate.approvalAddress, required));
             await approveTx.wait();
           }
 
         }
 
         setStatus("Broadcasting swap…");
-        const tx = await wallet.sendTransaction({
-          to: quote.transactionRequest.to,
-          data: quote.transactionRequest.data,
+        const tx = await sendWalletTransaction(chainId, wallet, {
+          to: freshQuote.transactionRequest.to,
+          data: freshQuote.transactionRequest.data,
           value,
         });
         toast.success("Broadcast: " + tx.hash.slice(0, 12) + "…");
@@ -257,6 +269,7 @@ export function SwapPanel({
 
   return (
     <Card className="mt-4 p-6 space-y-4">
+      {dialog}
       <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
         Swap on {chain.name}
       </div>

@@ -9,6 +9,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { quoteSchema, validateQuote, type SafeQuote } from "./quote-safety";
 
 /** Sentinel address LI.FI uses for the native token on any EVM chain. */
 export const NATIVE_TOKEN_ADDRESS =
@@ -22,30 +23,12 @@ const quoteInput = z.object({
   toToken: z.string().min(1),
   fromAmount: z.string().regex(/^\d+$/, "fromAmount must be raw integer units"),
   fromAddress: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+  fromDecimals: z.number().int().min(0).max(36),
+  toDecimals: z.number().int().min(0).max(36),
   slippage: z.number().min(0).max(0.5).optional(),
 });
 
-export type SwapQuote = {
-  estimate: {
-    fromAmount: string;
-    toAmount: string;
-    toAmountMin: string;
-    approvalAddress: string;
-    executionDuration: number;
-    feeCosts?: Array<{ name: string; amountUSD?: string }>;
-    gasCosts?: Array<{ amountUSD?: string; estimate?: string }>;
-  };
-  transactionRequest: {
-    to: `0x${string}`;
-    data: `0x${string}`;
-    value: `0x${string}`;
-    chainId: number;
-    gasLimit?: `0x${string}`;
-    gasPrice?: `0x${string}`;
-  };
-  tool: string;
-  toolDetails?: { name: string; logoURI?: string };
-};
+export type SwapQuote = SafeQuote;
 
 export const getSwapQuote = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) => quoteInput.parse(raw))
@@ -81,7 +64,7 @@ export const getSwapQuote = createServerFn({ method: "POST" })
       }
       throw new Error(msg);
     }
-    return (await res.json()) as SwapQuote;
+    return validateQuote(quoteSchema.parse(await res.json()), { ...data, fromChainId: chainId, toChainId: chainId, toAddress: data.fromAddress });
   });
 
 /* ------------------------------------------------------------------ */
@@ -96,6 +79,8 @@ const bridgeInput = z.object({
   fromAmount: z.string().regex(/^\d+$/, "fromAmount must be raw integer units"),
   fromAddress: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
   toAddress: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+  fromDecimals: z.number().int().min(0).max(36),
+  toDecimals: z.number().int().min(0).max(36),
   slippage: z.number().min(0).max(0.5).optional(),
 });
 
@@ -116,7 +101,10 @@ export const getBridgeQuote = createServerFn({ method: "POST" })
       toAddress: data.toAddress,
       slippage: String(data.slippage ?? 0.005),
       order: "RECOMMENDED",
+      allowDestinationCall: "false",
+      "allowBridges[]": "polymer",
     });
+    params.append("allowBridges[]", "across");
     const integrator = process.env.LIFI_INTEGRATOR;
     if (integrator) params.set("integrator", integrator);
     const headers: Record<string, string> = { accept: "application/json" };
@@ -133,7 +121,7 @@ export const getBridgeQuote = createServerFn({ method: "POST" })
       } catch { /* ignore */ }
       throw new Error(msg);
     }
-    return (await res.json()) as BridgeQuote;
+    return validateQuote(quoteSchema.parse(await res.json()), { ...data, fromChainId: CHAIN_IDS[data.fromChain], toChainId: CHAIN_IDS[data.toChain] });
   });
 
 const statusInput = z.object({

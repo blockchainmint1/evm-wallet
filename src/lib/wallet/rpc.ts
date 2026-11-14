@@ -2,7 +2,8 @@ import { Contract, FallbackProvider, JsonRpcProvider, Wallet, formatUnits, parse
 export { formatUnits };
 import { CHAINS, type ChainId, type TokenInfo } from "./chains";
 import { getEffectiveGasPrice, getFeeFields } from "./fees";
-import { markNonceUsed, releaseNonce, reserveNonce } from "./nonce";
+import { releaseNonce, reserveNonce } from "./nonce";
+import { broadcastSignedTransaction } from "./broadcast";
 
 
 const ERC20_ABI = [
@@ -71,48 +72,6 @@ export async function fetchTokenMeta(chainId: ChainId, contractAddress: string):
   return { symbol, name, address: contractAddress, decimals: Number(decimals) };
 }
 
-/**
- * A "replacement transaction underpriced" rejection here almost always means we
- * reused a nonce that still has a pending transaction — i.e. the user is
- * sending a *second* transaction, not replacing the first. So we retry with the
- * next nonce (and only bump fees if the same nonce is genuinely being reused).
- */
-function isReplacementUnderpriced(e: unknown): boolean {
-  const err = e as { code?: string; info?: { error?: { message?: string } } };
-  return (
-    err?.code === "REPLACEMENT_UNDERPRICED" ||
-    /replacement (transaction )?underpriced|nonce too low|already known/i.test(
-      err?.info?.error?.message ?? "",
-    )
-  );
-}
-
-async function sendWithNonceRetry<T extends { nonce?: number }>(
-  chainId: ChainId,
-  from: string,
-  provider: AnyProvider,
-  send: (nonce: number) => Promise<T>,
-): Promise<T> {
-  let nonce = await reserveNonce(provider, CHAINS[chainId].chainId, from);
-  let lastErr: unknown;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const tx = await send(nonce);
-      markNonceUsed(CHAINS[chainId].chainId, from, nonce);
-      return tx;
-    } catch (e) {
-      lastErr = e;
-      if (!isReplacementUnderpriced(e)) {
-        releaseNonce(CHAINS[chainId].chainId, from, nonce);
-        throw e;
-      }
-      nonce += 1;
-      markNonceUsed(CHAINS[chainId].chainId, from, nonce);
-    }
-  }
-  throw lastErr;
-}
-
 export async function sendNative(opts: {
   chainId: ChainId;
   privateKey: string;
@@ -122,14 +81,7 @@ export async function sendNative(opts: {
   const p = getProvider(opts.chainId);
   const wallet = new Wallet(opts.privateKey, p);
   const fee = await getFeeFields(opts.chainId, p);
-  return sendWithNonceRetry(opts.chainId, wallet.address, p, (nonce) =>
-    wallet.sendTransaction({
-      to: opts.to,
-      value: parseUnits(opts.amount, 18),
-      nonce,
-      ...fee,
-    }),
-  );
+  return sendWalletTransaction(opts.chainId, wallet, { to: opts.to, value: parseUnits(opts.amount, 18), ...fee });
 }
 
 export async function sendToken(opts: {
@@ -143,9 +95,24 @@ export async function sendToken(opts: {
   const wallet = new Wallet(opts.privateKey, p);
   const c = new Contract(opts.token.address, ERC20_ABI, wallet);
   const fee = await getFeeFields(opts.chainId, p);
-  return sendWithNonceRetry(opts.chainId, wallet.address, p, (nonce) =>
-    c.transfer(opts.to, parseUnits(opts.amount, opts.token.decimals), { nonce, ...fee }),
-  );
+  const tx = await c.transfer.populateTransaction(opts.to, parseUnits(opts.amount, opts.token.decimals));
+  return sendWalletTransaction(opts.chainId, wallet, { ...tx, ...fee });
+}
+
+/** Populate and sign once. Release a reservation only before broadcasting. */
+export async function sendWalletTransaction(chainId: ChainId, wallet: Wallet, request: import("ethers").TransactionRequest) {
+  const provider = getProvider(chainId);
+  const numericChain = CHAINS[chainId].chainId;
+  const nonce = await reserveNonce(provider, numericChain, wallet.address);
+  let signed: string;
+  try {
+    const populated = await wallet.populateTransaction({ ...request, nonce, chainId: numericChain });
+    signed = await wallet.signTransaction(populated);
+  } catch (error) {
+    releaseNonce(numericChain, wallet.address, nonce);
+    throw error;
+  }
+  return broadcastSignedTransaction(provider, signed);
 }
 
 

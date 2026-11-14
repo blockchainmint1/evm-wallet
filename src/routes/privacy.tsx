@@ -9,6 +9,8 @@ export const Route = createFileRoute("/privacy")({
       { name: "description", content: "How EVM Wallet handles your data. Self-custody, browser-only, no accounts, no tracking." },
       { property: "og:title", content: "Privacy — EVM Wallet" },
       { property: "og:description", content: "Self-custody, browser-only, no accounts, no tracking." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: PrivacyPage,

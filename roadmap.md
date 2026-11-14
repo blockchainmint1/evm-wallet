@@ -1,6 +1,10 @@
-# Ledger sUSDS error
+# Focused wallet safety release
 
-- [x] Decode requested amount and read sending address balance.
-- [x] Correct Ledger account selection across sends and signing.
-- [x] Run account-selection regression tests and check preview.
-- Hardware confirmation remains unavailable in this sandbox; Bobby must retry on his Ledger.
+- [ ] Prevent automatic duplicate-payment retries and test broadcast uncertainty.
+- [ ] Restrict both RPC relays to bounded, validated wallet requests without wildcard cross-site access.
+- [ ] Validate swap/bridge instructions and review the exact refreshed offer before signing.
+- [ ] Disable browser text assistance for recovery phrases.
+- [ ] Run regression tests, verify preview flows, update version and changelog, and save changes.
+- [ ] Rotate upstream credentials after the protected release is published (requires provider-issued credentials).
+
+Hardware signing cannot be exercised without Bobby's Ledger. Rate limiting is deferred because the platform has no standard primitive.

@@ -4,7 +4,7 @@
 import { Contract, Interface, Transaction, Wallet, parseUnits } from "ethers";
 import type { ChainId } from "./chains";
 import { CHAINS } from "./chains";
-import { getProvider } from "./rpc";
+import { getProvider, sendWalletTransaction } from "./rpc";
 import { getFeeFields } from "./fees";
 import { reserveNonce } from "./nonce";
 
@@ -84,7 +84,7 @@ export async function disperseEtherWithKey(opts: {
   const c = new Contract(address, DISPERSE_ABI, wallet);
   const value = opts.values.reduce((a, b) => a + b, 0n);
   const fee = await getFeeFields(opts.chainId, provider);
-  const tx = await c.disperseEther(opts.recipients, opts.values, { value, ...fee });
+  const tx = await sendWalletTransaction(opts.chainId, wallet, { ...await c.disperseEther.populateTransaction(opts.recipients, opts.values), value, ...fee });
   return tx;
 }
 
@@ -149,7 +149,7 @@ export async function approveDisperseWithKey(opts: {
   if (!spender) throw new Error(`Disperse contract not deployed on ${opts.chainId}`);
   const wallet = new Wallet(opts.privateKey, provider);
   const c = new Contract(opts.tokenAddress, ERC20_ALLOWANCE_ABI, wallet);
-  return await c.approve(spender, opts.amount);
+  return sendWalletTransaction(opts.chainId, wallet, await c.approve.populateTransaction(spender, opts.amount));
 }
 
 /** Mnemonic / private-key flow: multisend ERC-20 tokens via Disperse. */
@@ -165,7 +165,7 @@ export async function disperseTokenWithKey(opts: {
   if (!address) throw new Error(`Disperse contract not deployed on ${opts.chainId}`);
   const wallet = new Wallet(opts.privateKey, provider);
   const c = new Contract(address, DISPERSE_ABI, wallet);
-  const tx = await c.disperseToken(opts.tokenAddress, opts.recipients, opts.values);
+  const tx = await sendWalletTransaction(opts.chainId, wallet, await c.disperseToken.populateTransaction(opts.tokenAddress, opts.recipients, opts.values));
   return tx;
 }
 

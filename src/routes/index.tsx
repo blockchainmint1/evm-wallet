@@ -18,6 +18,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Self-custody browser wallet for Ethereum, BSC, and Base. Reveal your xpub, derive addresses, view balances, send tokens." },
       { property: "og:title", content: "Vault — Multi-chain EVM Wallet" },
       { property: "og:description", content: "Self-custody browser wallet for Ethereum, BSC, and Base." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Home,

@@ -139,6 +139,7 @@ export function SignPanel({
             <Label className="font-mono text-xs">Message</Label>
             <Textarea
               value={message}
+              spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
               onChange={(e) => setMessage(e.target.value)}
               rows={5}
               placeholder="I control this address."
@@ -159,6 +160,7 @@ export function SignPanel({
             <Label className="font-mono text-xs">EIP-712 JSON (domain, types, message)</Label>
             <Textarea
               value={typed}
+              spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
               onChange={(e) => setTyped(e.target.value)}
               rows={8}
               placeholder={'{"domain":{...},"types":{...},"primaryType":"...","message":{...}}'}

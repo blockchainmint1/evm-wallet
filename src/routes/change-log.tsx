@@ -12,6 +12,18 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.11.0",
+    date: "2026-11-14",
+    changes: [
+      "Payments are signed once; uncertain broadcasts are checked by their original transaction hash instead of automatically repeating the payment",
+      "Alchemy and ZCU connections now reject administrative commands, invalid and oversized requests, and cross-site browser requests",
+      "Swaps and bridges validate the requested wallet, tokens, amount, network, spending contract, and actual transaction instructions before signing",
+      "A refreshed offer is reviewed before approval, including minimum received, receiving wallet, destination contract, native amount, and estimated network fees",
+      "Unsupported bridge implementations and destination-call routes are blocked rather than signed without verification",
+      "Disabled browser spellcheck, autocorrection, and autocomplete for recovery-phrase entry and signing text",
+    ],
+  },
+  {
     version: "v1.10.9",
     date: "2026-10-18",
     changes: [

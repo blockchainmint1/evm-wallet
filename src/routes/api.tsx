@@ -9,6 +9,8 @@ export const Route = createFileRoute("/api")({
       { name: "description", content: "There is no hosted API. EVM Wallet is a browser-only client that talks directly to public EVM RPCs." },
       { property: "og:title", content: "API — EVM Wallet" },
       { property: "og:description", content: "Browser-only client, no backend. Talks directly to public EVM RPCs." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ApiPage,

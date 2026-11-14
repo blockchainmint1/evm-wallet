@@ -193,6 +193,7 @@ import { CHAINS } from "./chains";
 import { getProvider } from "./rpc";
 import { getFeeFields } from "./fees";
 import { reserveNonce } from "./nonce";
+import { broadcastSignedTransaction } from "./broadcast";
 import { assertLedgerAddress, ledgerAddressPath } from "./ledger-path";
 
 export const LEDGER_ACCOUNT_PATH = "44'/60'/0'";
@@ -592,7 +593,7 @@ async function signAndBroadcast(
   const raw = tx.serialized;
   // Ensure raw is hex-encoded (some ethers versions return non-prefixed)
   const broadcastTx = raw.startsWith("0x") ? raw : hexlify(raw);
-  return provider.broadcastTransaction(broadcastTx);
+  return broadcastSignedTransaction(provider, broadcastTx);
 }
 
 /** Sign a personal (EIP-191) message with a derived Ledger address. */

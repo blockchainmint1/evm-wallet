@@ -14,7 +14,14 @@ import { useWalletStore, type Secret } from "@/lib/wallet/store";
 
 
 export const Route = createFileRoute("/onboarding/import")({
-  head: () => ({ meta: [{ title: "Import wallet — EVM Wallet" }] }),
+  head: () => ({ meta: [
+    { title: "Import wallet — EVM Wallet" },
+    { name: "description", content: "Restore an EVM Wallet using a recovery phrase or private key encrypted on your device." },
+    { property: "og:title", content: "Import wallet — EVM Wallet" },
+    { property: "og:description", content: "Restore your self-custody EVM wallet on this device." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ImportPage,
 });
 
@@ -109,6 +116,10 @@ function ImportPage() {
               <Label htmlFor="seed" className="font-mono text-xs uppercase tracking-widest">Mnemonic (12 or 24 words)</Label>
               <Textarea
                 id="seed"
+                spellCheck={false}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
                 rows={4}
                 value={phrase}
                 onChange={(e) => setPhrase(e.target.value)}

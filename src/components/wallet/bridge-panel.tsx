@@ -8,7 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CHAINS, type ChainId, type TokenInfo } from "@/lib/wallet/chains";
-import { getProvider, getNativeBalance, getTokenBalance } from "@/lib/wallet/rpc";
+import { getProvider, getNativeBalance, getTokenBalance, sendWalletTransaction } from "@/lib/wallet/rpc";
+import { validateQuoteCalldata, type QuoteIntent } from "@/lib/wallet/quote-safety";
+import { useRouteReview } from "./route-review-dialog";
 import {
   getBridgeQuote,
   getBridgeStatus,
@@ -67,6 +69,7 @@ export function BridgePanel({
   const [balances, setBalances] = useState<Record<string, string>>({});
   const [tracked, setTracked] = useState<{ hash: string; state: BridgeStatus | null } | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const { requestReview, dialog } = useRouteReview();
 
   const fromAssets = useMemo(() => assetsFor(fromChain), [fromChain]);
   const toAssets = useMemo(() => assetsFor(toChain), [toChain]);
@@ -130,6 +133,7 @@ export function BridgePanel({
             fromAmount: rawAmount.toString(),
             fromAddress: from,
             toAddress: recipient.trim(),
+            fromDecimals: dec(fromAsset), toDecimals: dec(toAsset),
           },
         });
         if (!cancelled) setQuote(q);
@@ -165,11 +169,7 @@ export function BridgePanel({
   const insufficient = rawAmount != null && fromBal != null && Number(amount) > Number(fromBal);
 
   async function doBridge() {
-    if (!quote || !rawAmount) return;
-    const to = CHAINS[toChain];
-    if (!confirm(
-      `Bridge ${amount} ${sym(fromAsset, fromChain)} from ${CHAINS[fromChain].name} to ~${Number(receiveDisplay).toLocaleString(undefined, { maximumFractionDigits: 6 })} ${sym(toAsset, toChain)} on ${to.name}?`
-    )) return;
+    if (!quote || !rawAmount || busy) return;
 
     setBusy(true);
     setStatus("");
@@ -185,12 +185,16 @@ export function BridgePanel({
           fromAmount: rawAmount.toString(),
           fromAddress: from,
           toAddress: recipient.trim(),
+          fromDecimals: dec(fromAsset), toDecimals: dec(toAsset),
         },
       });
       setQuote(freshQuote);
       setStatus("");
 
       const provider = getProvider(fromChain);
+      const intent: QuoteIntent = { fromChainId: CHAINS[fromChain].chainId, toChainId: CHAINS[toChain].chainId, fromToken: addr(fromAsset), toToken: addr(toAsset), fromDecimals: dec(fromAsset), toDecimals: dec(toAsset), fromAmount: rawAmount.toString(), fromAddress: from, toAddress: recipient.trim() };
+      await validateQuoteCalldata(freshQuote, intent, provider);
+      if (!await requestReview({ quote: freshQuote, source: CHAINS[fromChain].name, destination: CHAINS[toChain].name, send: `${amount} ${sym(fromAsset, fromChain)}`, receiveSymbol: sym(toAsset, toChain), receiveDecimals: dec(toAsset), nativeSymbol: CHAINS[fromChain].symbol, recipient: recipient.trim() })) return;
       const value = BigInt(freshQuote.transactionRequest.value ?? "0x0");
       let hash: string;
 
@@ -244,17 +248,17 @@ export function BridgePanel({
           if (current < required) {
             if (current > 0n) {
               setStatus("Resetting existing allowance…");
-              const zeroTx = await c.approve(freshQuote.estimate.approvalAddress, 0n);
+              const zeroTx = await sendWalletTransaction(fromChain, wallet, await c.approve.populateTransaction(freshQuote.estimate.approvalAddress, 0n));
               await zeroTx.wait();
             }
             setStatus("Sending approval…");
-            const approveTx = await c.approve(freshQuote.estimate.approvalAddress, required);
+            const approveTx = await sendWalletTransaction(fromChain, wallet, await c.approve.populateTransaction(freshQuote.estimate.approvalAddress, required));
             await approveTx.wait();
           }
 
         }
         setStatus("Broadcasting bridge transaction…");
-        const tx = await wallet.sendTransaction({
+        const tx = await sendWalletTransaction(fromChain, wallet, {
           to: freshQuote.transactionRequest.to,
           data: freshQuote.transactionRequest.data,
           value,
@@ -271,7 +275,7 @@ export function BridgePanel({
       const err = e as Error & { code?: string };
       const msg =
         err.code === "CALL_EXCEPTION"
-          ? "The bridge contract rejected this route during simulation — it likely just expired. Your funds didn't move; try again for a fresh route."
+          ? "This bridge route could not be checked or was rejected before bridging. An earlier approval may already have confirmed. Check the explorer before trying again."
           : err.message;
       toast.error(msg);
     } finally {
@@ -296,6 +300,7 @@ export function BridgePanel({
 
   return (
     <Card className="mt-4 space-y-4 p-6">
+      {dialog}
       <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
         Bridge from {CHAINS[fromChain].name}
       </div>

@@ -9,6 +9,10 @@ export const Route = createFileRoute("/manifesto")({
         content:
           "Why we build self-custody tools: keys in your hands, no servers, no permission, no compromise.",
       },
+      { property: "og:title", content: "Manifesto — EVM Wallet" },
+      { property: "og:description", content: "The principles behind Honest Money's self-custody wallet tools." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ManifestoPage,

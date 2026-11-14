@@ -8,6 +8,8 @@ export const Route = createFileRoute("/terms")({
       { name: "description", content: "Terms of use for EVM Wallet. Experimental self-custody software, provided as-is." },
       { property: "og:title", content: "Terms — EVM Wallet" },
       { property: "og:description", content: "Experimental self-custody software, provided as-is." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: TermsPage,

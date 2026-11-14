@@ -12,7 +12,14 @@ import { useWalletStore } from "@/lib/wallet/store";
 
 
 export const Route = createFileRoute("/onboarding/create")({
-  head: () => ({ meta: [{ title: "Create wallet — EVM Wallet" }] }),
+  head: () => ({ meta: [
+    { title: "Create wallet — EVM Wallet" },
+    { name: "description", content: "Create a self-custody EVM wallet with a 12- or 24-word recovery phrase." },
+    { property: "og:title", content: "Create wallet — EVM Wallet" },
+    { property: "og:description", content: "Generate and back up your EVM wallet recovery phrase." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: CreatePage,
 });
 
