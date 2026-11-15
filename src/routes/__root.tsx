@@ -115,12 +115,14 @@ function RootShell({ children }: { children: React.ReactNode }) {
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { TxSuccessDialog } from "@/components/wallet/tx-success-dialog";
+import { WalletAutoLock } from "@/components/wallet/wallet-auto-lock";
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
+      <WalletAutoLock />
       <SiteHeader />
       <Outlet />
       <SiteFooter />

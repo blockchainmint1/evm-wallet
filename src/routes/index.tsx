@@ -6,9 +6,9 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { decryptString } from "@/lib/wallet/crypto";
+import { decryptString, encryptString } from "@/lib/wallet/crypto";
 import { deserializeSecret } from "@/lib/wallet/secret";
-import { loadEncryptedSeed } from "@/lib/wallet/storage";
+import { loadEncryptedSeed, saveEncryptedSeed } from "@/lib/wallet/storage";
 import { useWalletStore } from "@/lib/wallet/store";
 
 export const Route = createFileRoute("/")({
@@ -45,10 +45,16 @@ function Home() {
       const blob = loadEncryptedSeed();
       if (!blob) throw new Error("No wallet found");
       const plaintext = await decryptString(blob, password);
-      unlock(deserializeSecret(plaintext));
+      const secret = deserializeSecret(plaintext);
+      // Persist the stronger wrapper before exposing the unlocked wallet.
+      if (blob.v === 1) saveEncryptedSeed(await encryptString(plaintext, password));
+      setPassword("");
+      unlock(secret);
       navigate({ to: "/wallet" });
-    } catch {
-      setErr("Wrong password");
+    } catch (error) {
+      setErr(error instanceof DOMException && error.name === "OperationError"
+        ? "Password incorrect, or saved wallet data has been altered."
+        : error instanceof Error ? error.message : "Could not unlock this wallet.");
     } finally {
       setUnlocking(false);
     }

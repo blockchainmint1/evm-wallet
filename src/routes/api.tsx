@@ -6,9 +6,9 @@ export const Route = createFileRoute("/api")({
   head: () => ({
     meta: [
       { title: "API — EVM Wallet" },
-      { name: "description", content: "There is no hosted API. EVM Wallet is a browser-only client that talks directly to public EVM RPCs." },
+      { name: "description", content: "How EVM Wallet uses restricted hosted RPC relays and LI.FI while keeping signing keys on your device." },
       { property: "og:title", content: "API — EVM Wallet" },
-      { property: "og:description", content: "Browser-only client, no backend. Talks directly to public EVM RPCs." },
+      { property: "og:description", content: "Hosted blockchain connections and quote services; local wallet signing." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -30,21 +30,23 @@ function ApiPage() {
 
         <section className="mt-10 space-y-6 text-sm leading-relaxed text-muted-foreground">
           <div className="rounded border border-border bg-muted/30 p-4 font-mono text-foreground">
-            There is no backend API.
+            Keys stay on-device; blockchain requests use hosted connections.
           </div>
           <p>
-            EVM Wallet is a fully client-side application. There is no server holding accounts, balances,
-            or keys. Your browser talks directly to public EVM RPC endpoints to read balances and
-            broadcast signed transactions.
+            EVM Wallet signs locally in your browser or on your Ledger. Hosted relays forward balance
+            reads and already-signed transactions to Alchemy or Zero Chill. Our services do not hold
+            your recovery phrase or private key. LI.FI offers and bridge status use a hosted quote service.
           </p>
 
           <div>
             <h2 className="mb-2 font-mono text-base font-semibold uppercase tracking-widest text-foreground">
-              Public RPC endpoints
+              Wallet RPC relays
             </h2>
             <p className="mb-3">
-              Each chain has a primary RPC and several fallbacks. If one fails, the client retries
-              against the next.
+              Ethereum, Base, BNB Smart Chain, and Polygon use Alchemy; Zero Chill uses its configured
+              connection. No public-node backups are configured. These wallet relays accept only bounded,
+              validated blockchain requests and reject administrative commands and cross-site browser requests.
+              They are not general-purpose public APIs. Same-origin checks are not user authentication.
             </p>
             <div className="space-y-4">
               {CHAIN_LIST.map((c) => (
@@ -74,11 +76,11 @@ function ApiPage() {
               Disperse contract
             </h2>
             <p>
-              Bulk gas-funding uses the canonical{" "}
+              Ethereum multi-send uses the configured{" "}
               <a href="https://disperse.app" target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:text-foreground hover:underline">
                 disperse.app
               </a>{" "}
-              contract, deployed at the same address on Ethereum, BSC, and Base:
+              contract. The Multi-Send tab is disabled on other networks:
             </p>
             <pre className="mt-2 overflow-x-auto rounded border border-border bg-muted/30 p-3 font-mono text-xs text-foreground">{DISPERSE_ADDRESS}</pre>
           </div>
@@ -88,9 +90,9 @@ function ApiPage() {
               Self-hosting
             </h2>
             <p>
-              Want your own deployment with private RPC endpoints? The client is open source — fork it,
-              swap the RPC URLs in <span className="font-mono text-foreground">src/lib/wallet/chains.ts</span>,
-              and deploy as a static site.
+              A deployment needs the application’s server support as well as its browser pages. Configure
+              provider credentials only as server secrets; never put them in browser code. A static-only
+              deployment does not provide the RPC relays or quote service.
             </p>
           </div>
 

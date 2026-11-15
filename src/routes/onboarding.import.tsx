@@ -11,6 +11,8 @@ import { isValidMnemonic } from "@/lib/wallet/hd";
 import { normalizePrivateKey, serializeSecret } from "@/lib/wallet/secret";
 import { saveEncryptedSeed } from "@/lib/wallet/storage";
 import { useWalletStore, type Secret } from "@/lib/wallet/store";
+import { passwordError } from "@/lib/wallet/password";
+import { PasswordFeedback } from "@/components/wallet/password-feedback";
 
 
 export const Route = createFileRoute("/onboarding/import")({
@@ -61,7 +63,8 @@ function ImportPage() {
   async function finish() {
     setErr(null);
     if (!canSubmit) return setErr("Invalid input");
-    if (password.length < 8) return setErr("Password must be at least 8 characters");
+    const weakPassword = passwordError(password);
+    if (weakPassword) return setErr(weakPassword);
     if (password !== password2) return setErr("Passwords don't match");
     setSaving(true);
     try {
@@ -162,6 +165,7 @@ function ImportPage() {
             <div>
               <Label htmlFor="pw" className="font-mono text-xs uppercase tracking-widest">Password</Label>
               <Input id="pw" type="password" className="mt-2 font-mono" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <PasswordFeedback password={password} />
             </div>
             <div>
               <Label htmlFor="pw2" className="font-mono text-xs uppercase tracking-widest">Confirm password</Label>

@@ -12,6 +12,18 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.11.1",
+    date: "2026-11-14",
+    changes: [
+      "New wallet encryption uses 600,000 PBKDF2-SHA256 iterations; existing wallets upgrade after a successful unlock without changing their password",
+      "New passwords require 12–128 characters and a strong local strength score",
+      "Wallet sessions lock after five idle minutes, two hidden minutes, or leaving the page",
+      "Corrected privacy and API disclosures for Alchemy, Zero Chill, LI.FI, and hosted visitor analytics",
+      "Recovery phrase confirmation fields disable browser text assistance; unlock errors distinguish unsupported saved wallet versions",
+      "HTML responses add no-referrer, no-store, transport and plugin restrictions, and limit framing to the app and Lovable preview; camera and Ledger remain permitted",
+    ],
+  },
+  {
     version: "v1.11.0",
     date: "2026-11-14",
     changes: [

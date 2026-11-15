@@ -7,4 +7,13 @@
 - [x] Run 37 regression tests, verify live quote inspection and desktop/mobile review cancellation, update version and changelog, and save changes.
 - [ ] Rotate upstream credentials after the protected release is published (requires provider-issued credentials).
 
+## Follow-up safety release
+- [x] Upgrade password encryption with backward-compatible migration and local strength feedback.
+- [x] Auto-lock after five minutes idle or two minutes hidden, and on page exit.
+- [x] Correct privacy and API disclosures against current services and hosted analytics settings.
+- [x] Verify password migration and browser unlock/lock flows; update version and save changes.
+- [x] Add baseline HTML protections preserving preview framing, camera and Ledger permissions.
+
+Remaining audit work: strict nonce-based script policy needs coordinated hosting-script compatibility, signing-key lifetime needs a separate signing-flow pass, and bulk-scanner and low-severity items remain. These are not claimed complete by v1.11.1.
+
 Hardware signing and funded on-chain completion cannot be exercised without Bobby's Ledger or an authorized funded test wallet. Browser review checks used a disposable wallet and simulated balances; no funds were sent. Rate limiting is deferred because the platform has no standard primitive.
