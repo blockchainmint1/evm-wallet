@@ -7,3 +7,6 @@
 - Version encrypted wallet wrappers and retain legacy decryption; migrate only after successful decryption and payload parsing, preserving existing passwords to prevent lockout.
 - Mount session expiry at the shared root and unmount unlocked wallet panels when locked; this prevents conditional-hook failures and removes panel-held keys from the mounted tree.
 - Apply document security headers centrally to success and branded error responses; keep preview framing and hardware permissions available, and do not claim script-injection protection until hydration and hosted scripts share a per-request nonce.
+- Bulk multicall scans execute in browser event handlers through the existing protected RPC relay; this removes server-side loopback URLs without exposing provider credentials.
+- Payment QR parsing validates network intent before filling recipient fields, and bridge transaction links must match the configured destination explorer; external data must not silently redirect payment intent.
+- Sweep stablecoin estimates match curated chain contracts and decimals, never a custom token's display symbol; matching names are not evidence of dollar value.

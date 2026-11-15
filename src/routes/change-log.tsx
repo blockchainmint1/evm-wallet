@@ -12,6 +12,18 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.11.2",
+    date: "2026-11-15",
+    changes: [
+      "Multi-Send approvals are limited to the exact batch total; removed unlimited approval option",
+      "QR payment codes for another network are blocked; unsupported contract-call QR codes are not treated as recipient addresses",
+      "Bridge destination links require HTTPS and a transaction URL on the selected network's configured explorer",
+      "Ledger reconnects using the last successfully connected USB or Bluetooth transport",
+      "Sweep dollar estimates match configured stablecoin contracts and decimals rather than custom token names",
+      "Bulk balance scans now use the browser's protected RPC relays directly, including Polygon, without server-side localhost requests",
+    ],
+  },
+  {
     version: "v1.11.1",
     date: "2026-11-14",
     changes: [

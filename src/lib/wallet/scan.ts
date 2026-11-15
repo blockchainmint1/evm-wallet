@@ -22,6 +22,14 @@ export function getStables(chainId: ChainId): TokenInfo[] {
   return CHAINS[chainId].tokens.filter((t) => wanted.has(t.symbol));
 }
 
+// A display symbol is not evidence of a token's value. Match a curated contract.
+export function stableUsdEstimate(chainId: ChainId, token: TokenInfo, formatted: string): number | null {
+  const known = getStables(chainId).find(t => t.address.toLowerCase() === token.address.toLowerCase() && t.decimals === token.decimals);
+  if (!known) return null;
+  const amount = Number(formatted);
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+
 export type ScanRow = {
   address: string;
   native: string; // raw wei as decimal string

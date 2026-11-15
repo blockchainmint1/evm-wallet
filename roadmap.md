@@ -14,6 +14,14 @@
 - [x] Verify password migration and browser unlock/lock flows; update version and save changes.
 - [x] Add baseline HTML protections preserving preview framing, camera and Ledger permissions.
 
-Remaining audit work: strict nonce-based script policy needs coordinated hosting-script compatibility, signing-key lifetime needs a separate signing-flow pass, and bulk-scanner and low-severity items remain. These are not claimed complete by v1.11.1.
+## Remaining audit safeguards
+- [x] Limit Multi-Send approvals to the exact batch amount.
+- [x] Block QR payment requests for another network and unsupported contract calls.
+- [x] Restrict bridge status links to the selected destination explorer.
+- [x] Preserve Ledger Bluetooth/USB transport when reconnecting.
+- [x] Identify sweep stablecoins by configured contract and decimals, not custom-token symbols.
+- [x] Fix bulk scans through the browser's protected relay, including Polygon; 69 tests pass and live reads return real balances on all four networks.
+
+Remaining audit work: strict nonce-based script policy needs coordinated hosting-script compatibility, signing-key lifetime needs a separate signing-flow pass, and production error-reporting review remains. These are not claimed complete by v1.11.2. Replacing credentials requires provider-issued replacements; hardware and funded-signing verification require the user's device or authorized funds.
 
 Hardware signing and funded on-chain completion cannot be exercised without Bobby's Ledger or an authorized funded test wallet. Browser review checks used a disposable wallet and simulated balances; no funds were sent. Rate limiting is deferred because the platform has no standard primitive.

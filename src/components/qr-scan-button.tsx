@@ -3,6 +3,7 @@ import QrScanner from "qr-scanner";
 import { Camera } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { parsePaymentQr } from "@/lib/wallet/payment-qr";
 import {
   Dialog,
   DialogContent,
@@ -17,34 +18,13 @@ import {
  *   - 0xabc…              (plain address)
  *   - ethereum:0xabc…     (EIP-681, optional `@chainId`, optional `?value=<wei>`)
  */
-function parseScanned(raw: string): { address: string; amount?: string } | null {
-  const s = raw.trim();
-  const plain = s.match(/^(0x[a-fA-F0-9]{40})$/);
-  if (plain) return { address: plain[1] };
-
-  const eip = s.match(/^ethereum:(0x[a-fA-F0-9]{40})(?:@\d+)?(?:\/[^?]*)?(?:\?(.*))?$/i);
-  if (eip) {
-    const out: { address: string; amount?: string } = { address: eip[1] };
-    if (eip[2]) {
-      const params = new URLSearchParams(eip[2]);
-      const v = params.get("value");
-      if (v && /^\d+$/.test(v)) {
-        const wei = BigInt(v);
-        const whole = wei / 10n ** 18n;
-        const frac = (wei % 10n ** 18n).toString().padStart(18, "0").replace(/0+$/, "");
-        out.amount = frac ? `${whole}.${frac}` : `${whole}`;
-      }
-    }
-    return out;
-  }
-  return null;
-}
-
 export function QrScanButton({
   onResult,
+  selectedChainId,
   title = "Scan QR code",
 }: {
   onResult: (address: string, amount?: string) => void;
+  selectedChainId: number;
   title?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -97,11 +77,15 @@ export function QrScanButton({
       const scanner = new QrScanner(
         video,
         (result) => {
-          const parsed = parseScanned(result.data);
-          if (!parsed) return;
-          onResultRef.current(parsed.address, parsed.amount);
-          toast.success("Address scanned");
-          setOpen(false);
+          try {
+            const parsed = parsePaymentQr(result.data, selectedChainId);
+            if (!parsed) { setError("This QR code is not a supported recipient address."); return; }
+            onResultRef.current(parsed.address, parsed.amount);
+            toast.success("Address scanned");
+            setOpen(false);
+          } catch (error) {
+            setError(error instanceof Error ? error.message : "This QR code could not be checked.");
+          }
         },
         {
           preferredCamera: "environment",
@@ -151,7 +135,7 @@ export function QrScanButton({
         scannerRef.current = null;
       }
     };
-  }, [open]);
+  }, [open, selectedChainId]);
 
   return (
     <>

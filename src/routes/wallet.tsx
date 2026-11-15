@@ -17,7 +17,8 @@ import { showTxSuccess } from "@/components/wallet/tx-success-dialog";
 import { Toaster } from "@/components/ui/sonner";
 
 import { CHAIN_LIST, CHAINS, type ChainId, type TokenInfo } from "@/lib/wallet/chains";
-import { STABLE_SYMBOLS } from "@/lib/wallet/scan";
+import { stableUsdEstimate } from "@/lib/wallet/scan";
+import { exactBatchApproval } from "@/lib/wallet/approval";
 import { useCustomTokens } from "@/lib/wallet/custom-tokens";
 import { deriveAddresses, derivePrivateKey, xpubFromMnemonic } from "@/lib/wallet/hd";
 import {
@@ -51,7 +52,6 @@ import {
   ethToWei,
   getAllowance,
   getDisperseAddress,
-  UINT256_MAX,
 } from "@/lib/wallet/disperse";
 import { formatEther, isAddress, parseUnits } from "ethers";
 
@@ -655,6 +655,7 @@ function SendPanel({
           <div className="mt-2 flex gap-2">
             <Input className="font-mono" placeholder="0x…" value={to} onChange={(e) => setTo(e.target.value)} />
             <QrScanButton
+              selectedChainId={chain.chainId}
               onResult={(addr, amt) => {
                 setTo(addr);
                 if (amt && assetIdx === "native") setAmount(amt);
@@ -755,7 +756,6 @@ function MultiSendPanel({
   const [balances, setBalances] = useState<Record<string, string>>({});
   const [allowance, setAllowance] = useState<bigint | null>(null);
   const [allowanceLoading, setAllowanceLoading] = useState(false);
-  const [approveMax, setApproveMax] = useState(false);
   const [busy, setBusy] = useState<null | "approve" | "send">(null);
   const [status, setStatus] = useState("");
   const [lastTx, setLastTx] = useState<{
@@ -845,10 +845,10 @@ function MultiSendPanel({
 
   async function doApprove() {
     if (!disperseAddr || !selectedToken) return;
-    const amount = approveMax ? UINT256_MAX : totalWei;
-    if (amount === 0n) { toast.error("Nothing to approve"); return; }
+    if (!multiSendAllowed || totalWei <= 0n) { toast.error("Nothing to approve"); return; }
+    const amount = exactBatchApproval(totalWei);
     if (!confirm(
-      `Approve Disperse to spend ${approveMax ? "unlimited" : `${formatUnits(amount, decimals)} ${symbol}`} on ${chain.name}?`,
+      `Approve Disperse to spend ${formatUnits(amount, decimals)} ${symbol} on ${chain.name}?`,
     )) return;
     setBusy("approve");
     setStatus("");
@@ -954,7 +954,6 @@ function MultiSendPanel({
       setCustomAddr("");
       setCustomTok(null);
       setAssetIdx("native");
-      setApproveMax(false);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -970,7 +969,6 @@ function MultiSendPanel({
     setCustomAddr("");
     setCustomTok(null);
     setAssetIdx("native");
-    setApproveMax(false);
     setAllowance(null);
   }
 
@@ -1156,12 +1154,6 @@ function MultiSendPanel({
         </div>
 
         {/* Approval / Send */}
-        {!isNative && (
-          <label className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground">
-            <input type="checkbox" checked={approveMax} onChange={(e) => setApproveMax(e.target.checked)} />
-            Approve unlimited (one-time, skips re-approve on next batch)
-          </label>
-        )}
 
         <div className="flex flex-wrap gap-2">
           {needsApproval && (
@@ -1382,21 +1374,10 @@ function ScanPanel({
     }
   }
 
-  const knownStables = useMemo(
-    () => new Set(STABLE_SYMBOLS[chainId] ?? []),
-    [chainId],
-  );
-
-  function tokenUsdValue(symbol: string, formatted: string): number | null {
-    if (!knownStables.has(symbol)) return null;
-    const n = Number(formatted);
-    return Number.isFinite(n) ? n : null;
-  }
-
-  function meetsMinUsd(symbol: string, formatted: string): boolean {
+  function meetsMinUsd(token: TokenInfo, formatted: string): boolean {
     const threshold = Number(minUsd);
     if (!Number.isFinite(threshold) || threshold <= 0) return true;
-    const value = tokenUsdValue(symbol, formatted);
+    const value = stableUsdEstimate(chainId, token, formatted);
     if (value === null) return true; // unknown price: don't block
     return value >= threshold;
   }
@@ -1415,7 +1396,7 @@ function ScanPanel({
       if (row.index === 0) continue; // Address 0 is the destination wallet itself
       if (row.address.toLowerCase() === dest) continue;
       for (const t of row.tokens) {
-        if (meetsMinUsd(t.token.symbol, t.formatted)) {
+        if (meetsMinUsd(t.token, t.formatted)) {
           jobs.push({ row, asset: t.token });
         }
       }
@@ -1430,7 +1411,7 @@ function ScanPanel({
     const skipped = visible.reduce((acc, row) => {
       if (row.index === 0) return acc;
       if (row.address.toLowerCase() === dest) return acc;
-      return acc + row.tokens.filter((t) => !meetsMinUsd(t.token.symbol, t.formatted)).length;
+      return acc + row.tokens.filter((t) => !meetsMinUsd(t.token, t.formatted)).length;
     }, 0);
     if (jobs.length === 0) {
       toast.info("Nothing to sweep");
@@ -1973,7 +1954,7 @@ function LedgerAddressFinder({
     setError(null);
     setResult(null);
     try {
-      const { eth } = await connectLedger("hid");
+      const { eth } = await connectLedger();
       const match = await findLedgerAddress(eth, target.trim(), { maxAccounts, maxAddresses });
       if (match) {
         setResult(match);

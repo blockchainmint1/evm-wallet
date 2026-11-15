@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatUnits, getAddress } from "ethers";
 import { CHAINS, type ChainId } from "@/lib/wallet/chains";
 import { getStables, type ScanRow } from "@/lib/wallet/scan";
-import { scanBatch } from "@/lib/wallet/scan.functions";
+import { scanBatch } from "@/lib/wallet/scan-batch";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -92,7 +91,6 @@ function rowStableUsd(row: ScanRow | undefined, chainId: ChainId): number {
 }
 
 function BalancesPage() {
-  const scan = useServerFn(scanBatch);
   const [status, setStatus] = useState<Status>("idle");
   const [chains, setChains] = useState<Record<ScanChainId, ChainData>>(() => ({
     ethereum: { rowsByAddr: new Map(), done: 0, errors: 0 },
@@ -138,7 +136,7 @@ function BalancesPage() {
           let success = false;
           while (attempt < 3 && !cancelRef.current && !success) {
             try {
-              const rows = await scan({ data: { chainId, addresses: b } });
+              const rows = await scanBatch({ chainId, addresses: b });
               setChains((prev) => {
                 const cd = prev[chainId];
                 const map = new Map(cd.rowsByAddr);
@@ -169,7 +167,7 @@ function BalancesPage() {
 
     await Promise.all(CHAIN_IDS.map(runChain));
     setStatus("done");
-  }, [scan, parsed]);
+  }, [parsed]);
 
   const stop = () => {
     cancelRef.current = true;

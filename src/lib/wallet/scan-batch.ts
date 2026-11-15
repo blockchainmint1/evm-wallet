@@ -1,4 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
 import { Contract, Interface } from "ethers";
 import { z } from "zod";
 import { getProvider } from "./rpc";
@@ -14,16 +13,17 @@ const ERC20_IFACE = new Interface([
 ]);
 
 const InputSchema = z.object({
-  chainId: z.enum(["ethereum", "bsc", "base"]),
+  chainId: z.enum(["ethereum", "bsc", "base", "polygon"]),
   addresses: z
     .array(z.string().regex(/^0x[a-fA-F0-9]{40}$/))
     .min(1)
     .max(250),
 });
 
-export const scanBatch = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => InputSchema.parse(input))
-  .handler(async ({ data }): Promise<ScanRow[]> => {
+export const ScanBatchInputSchema = InputSchema;
+
+export async function scanBatch(input: unknown): Promise<ScanRow[]> {
+    const data = InputSchema.parse(input);
     const provider = getProvider(data.chainId);
     const multicall = new Contract(MULTICALL3_ADDRESS, MULTICALL3_ABI, provider);
     const stables = getStables(data.chainId);
@@ -75,4 +75,4 @@ export const scanBatch = createServerFn({ method: "POST" })
       rows.push({ address: data.addresses[i], native, tokens });
     }
     return rows;
-  });
+}

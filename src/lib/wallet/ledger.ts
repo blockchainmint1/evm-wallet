@@ -2,6 +2,7 @@
 // Reads ETH account xpub from device, derives addresses, and signs transactions.
 import type EthType from "@ledgerhq/hw-app-eth";
 import type Transport from "@ledgerhq/hw-transport";
+import { createLedgerTransportPreference } from "./ledger-transport";
 
 export type LedgerDiagnostic = {
   at: string;
@@ -301,8 +302,10 @@ export async function isBleSupported(): Promise<boolean> {
 }
 
 let openConnection: LedgerConnection | null = null;
+const transportPreference = createLedgerTransportPreference();
 
-export async function connectLedger(kind: LedgerTransportKind = "hid"): Promise<LedgerConnection> {
+export async function connectLedger(requestedKind?: LedgerTransportKind): Promise<LedgerConnection> {
+  const kind = transportPreference.select(requestedKind);
   emitLedgerDiagnostic("info", `Starting Ledger ${kind.toUpperCase()} connection`, getRuntimeDiagnostics());
   if (openConnection) {
     try {
@@ -323,6 +326,7 @@ export async function connectLedger(kind: LedgerTransportKind = "hid"): Promise<
     emitLedgerDiagnostic("info", "Ledger transport opened");
     const eth = new Eth(transport);
     openConnection = { transport, eth };
+    transportPreference.connected(kind);
     emitLedgerDiagnostic("info", "Ledger Ethereum app client created");
     return openConnection;
   } catch (error) {

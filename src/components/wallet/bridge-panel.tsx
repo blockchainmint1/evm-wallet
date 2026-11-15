@@ -19,6 +19,7 @@ import {
   type BridgeStatus,
 } from "@/lib/wallet/swap.functions";
 import { connectLedger, ledgerSendRaw } from "@/lib/wallet/ledger";
+import { safeExplorerTransactionLink } from "@/lib/wallet/explorer-link";
 
 type BridgeChain = "ethereum" | "base" | "bsc" | "polygon";
 const BRIDGE_CHAINS: BridgeChain[] = ["ethereum", "base", "bsc", "polygon"];
@@ -70,6 +71,7 @@ export function BridgePanel({
   const [tracked, setTracked] = useState<{ hash: string; state: BridgeStatus | null } | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const { requestReview, dialog } = useRouteReview();
+  const destinationTxLink = safeExplorerTransactionLink(tracked?.state?.receiving?.txLink, toChain);
 
   const fromAssets = useMemo(() => assetsFor(fromChain), [fromChain]);
   const toAssets = useMemo(() => assetsFor(toChain), [toChain]);
@@ -449,9 +451,9 @@ export function BridgePanel({
           >
             Source tx <ExternalLink className="h-3 w-3" />
           </a>
-          {tracked.state?.receiving?.txLink && (
+          {destinationTxLink && (
             <a
-              href={tracked.state.receiving.txLink}
+              href={destinationTxLink}
               target="_blank"
               rel="noreferrer"
               className="ml-3 inline-flex items-center gap-1 underline hover:text-foreground"
