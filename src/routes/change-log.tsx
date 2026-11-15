@@ -12,6 +12,17 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.13.0",
+    date: "2026-11-15",
+    changes: [
+      "Pair an offline HME Vault by QR; only its Ethereum account key is kept, every other coin is ignored",
+      "Vault addresses work with Balances, Receive and Scan & Sweep to find funds across address numbers",
+      "Send, Sweep, Sweep All and gas top-ups sign on the Vault phone by QR, one payment per signature",
+      "Signed Vault replies are checked against the request (sender, network, recipient, amount, nonce, fees) before sending",
+      "Swap, Bridge, Multi-Send and message signing are switched off for Vault, which refuses those requests",
+    ],
+  },
+  {
     version: "v1.12.1",
     date: "2026-11-15",
     changes: [

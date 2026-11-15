@@ -19,6 +19,7 @@ import { Route as ManifestoRouteImport } from './routes/manifesto'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as VaultRouteImport } from './routes/vault'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as OnboardingCreateRouteImport } from './routes/onboarding.create'
 import { Route as OnboardingImportRouteImport } from './routes/onboarding.import'
@@ -75,6 +76,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VaultRoute = VaultRouteImport.update({
+  id: '/vault',
+  path: '/vault',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WalletRoute = WalletRouteImport.update({
   id: '/wallet',
   path: '/wallet',
@@ -112,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/vault': typeof VaultRoute
   '/wallet': typeof WalletRoute
   '/onboarding/create': typeof OnboardingCreateRoute
   '/onboarding/import': typeof OnboardingImportRoute
@@ -129,6 +136,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/vault': typeof VaultRoute
   '/wallet': typeof WalletRoute
   '/onboarding/create': typeof OnboardingCreateRoute
   '/onboarding/import': typeof OnboardingImportRoute
@@ -147,6 +155,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/vault': typeof VaultRoute
   '/wallet': typeof WalletRoute
   '/onboarding/create': typeof OnboardingCreateRoute
   '/onboarding/import': typeof OnboardingImportRoute
@@ -166,6 +175,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
+    | '/vault'
     | '/wallet'
     | '/onboarding/create'
     | '/onboarding/import'
@@ -183,6 +193,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
+    | '/vault'
     | '/wallet'
     | '/onboarding/create'
     | '/onboarding/import'
@@ -200,6 +211,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
+    | '/vault'
     | '/wallet'
     | '/onboarding/create'
     | '/onboarding/import'
@@ -218,6 +230,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  VaultRoute: typeof VaultRoute
   WalletRoute: typeof WalletRoute
   OnboardingCreateRoute: typeof OnboardingCreateRoute
   OnboardingImportRoute: typeof OnboardingImportRoute
@@ -295,6 +308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/vault': {
+      id: '/vault'
+      path: '/vault'
+      fullPath: '/vault'
+      preLoaderRoute: typeof VaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/wallet': {
       id: '/wallet'
       path: '/wallet'
@@ -356,6 +376,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  VaultRoute: VaultRoute,
   WalletRoute: WalletRoute,
   OnboardingCreateRoute: OnboardingCreateRoute,
   OnboardingImportRoute: OnboardingImportRoute,

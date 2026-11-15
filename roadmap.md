@@ -36,3 +36,8 @@ Hardware signing and funded on-chain completion cannot be exercised without Bobb
 - [x] Replace LI.FI Swap and Bridge with native THORChain routes (Ethereum, Base, BNB Smart Chain); remove LI.FI code.
 - [x] Pinned routers, two-server vault check, wallet-built memo with 1% after-fee floor, exact approvals; 10 new tests.
 - [ ] First real swap with funds and a Ledger confirmation (needs Bobby's device and funds).
+
+## HME Vault (v1.13.0)
+- [x] Pair Vault by QR (EVM key only), scan/sweep its addresses, sign sends/sweeps/top-ups by QR
+- [ ] Real Vault phone round trip with a small amount (needs Bobby's device)
+- [ ] Vault THORChain swaps (needs memo `/1/1` alignment and approval support in Vault)

@@ -62,6 +62,9 @@ import { QrScanButton } from "@/components/qr-scan-button";
 import { SwapPanel } from "@/components/wallet/swap-panel";
 import { BridgePanel } from "@/components/wallet/bridge-panel";
 import { SignPanel } from "@/components/wallet/sign-panel";
+import { VaultSignDialog } from "@/components/wallet/vault/vault-sign-dialog";
+import { decodeVaultSecret, vaultAddresses, type VaultEvmPairing } from "@/lib/wallet/vault/pairing";
+import { vaultSend } from "@/lib/wallet/vault/send";
 
 
 export const Route = createFileRoute("/wallet")({
@@ -106,8 +109,10 @@ function UnlockedWalletPage() {
 
   if (!secret) return null;
 
-  const isHd = secret.kind === "mnemonic" || secret.kind === "ledger";
+  const isHd = secret.kind === "mnemonic" || secret.kind === "ledger" || secret.kind === "vault";
   const isLedger = secret.kind === "ledger";
+  const vaultPairing = useMemo(() => (secret.kind === "vault" ? decodeVaultSecret(secret.value) : null), [secret]);
+  const isVault = vaultPairing !== null;
   const ledgerAccountIndex = isLedger ? getLedgerAccountIndexFromXpub(secret.value) : 0;
   const chain = CHAINS[selectedChain];
 
@@ -118,6 +123,7 @@ function UnlockedWalletPage() {
     if (secret.kind === "ledger") {
       return deriveAddressesFromXpub(secret.value, addressCount, 0, ledgerAccountIndex);
     }
+    if (vaultPairing) return vaultAddresses(vaultPairing.xpub, addressCount, 0);
     const addr = new EthWallet(secret.value).address;
     return [{ index: 0, address: addr, path: "imported" }];
   }, [secret, addressCount]);
@@ -130,6 +136,7 @@ function UnlockedWalletPage() {
   const xpub = useMemo(() => {
     if (secret.kind === "mnemonic") return xpubFromMnemonic(secret.value);
     if (secret.kind === "ledger") return secret.value;
+    if (vaultPairing) return vaultPairing.xpub;
     return null;
   }, [secret]);
 
@@ -146,6 +153,7 @@ function UnlockedWalletPage() {
           <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-widest text-muted-foreground">
             <span>Wallet</span>
             {isLedger && <span className="rounded border border-primary px-2 py-0.5 text-[10px] uppercase tracking-widest text-primary">Ledger</span>}
+            {vaultPairing && <span className="rounded border border-primary px-2 py-0.5 text-[10px] uppercase tracking-widest text-primary">HME Vault · {vaultPairing.fp}</span>}
             {secret.kind === "privkey" && <span className="rounded border border-border px-2 py-0.5 text-[10px] uppercase tracking-widest text-muted-foreground">Imported key</span>}
           </div>
           <div className="flex items-center gap-2">
@@ -246,17 +254,17 @@ function UnlockedWalletPage() {
                 <TabsTrigger value="balances">Balances</TabsTrigger>
                 <TabsTrigger value="receive">Receive</TabsTrigger>
                 <TabsTrigger value="send">Send</TabsTrigger>
-                <TabsTrigger value="swap">Swap</TabsTrigger>
-                <TabsTrigger value="bridge">Bridge</TabsTrigger>
+                <TabsTrigger value="swap" disabled={isVault} title={isVault ? "HME Vault signs plain sends only" : undefined}>Swap</TabsTrigger>
+                <TabsTrigger value="bridge" disabled={isVault} title={isVault ? "HME Vault signs plain sends only" : undefined}>Bridge</TabsTrigger>
 
                 <TabsTrigger
                   value="multisend"
-                  disabled={selectedChain !== "ethereum"}
-                  title={selectedChain !== "ethereum" ? "Multi-Send is Ethereum-only" : undefined}
+                  disabled={selectedChain !== "ethereum" || isVault}
+                  title={isVault ? "HME Vault signs plain sends only" : selectedChain !== "ethereum" ? "Multi-Send is Ethereum-only" : undefined}
                 >
                   Multi-Send
                 </TabsTrigger>
-                <TabsTrigger value="sign">Sign</TabsTrigger>
+                <TabsTrigger value="sign" disabled={isVault} title={isVault ? "HME Vault doesn't sign messages" : undefined}>Sign</TabsTrigger>
                 {isHd && <TabsTrigger value="scan">Scan & Sweep</TabsTrigger>}
                 <TabsTrigger value="xpub">xpub</TabsTrigger>
               </TabsList>
@@ -271,6 +279,7 @@ function UnlockedWalletPage() {
               <TabsContent value="send">
                 <SendPanel
                   chainId={selectedChain}
+                  vault={vaultPairing ? { pairing: vaultPairing, index: effectiveIndex } : null}
                   getSigningKey={getSigningKey}
                   from={currentAddress}
                   ledgerIndex={isLedger ? effectiveIndex : null}
@@ -339,6 +348,7 @@ function UnlockedWalletPage() {
         </div>
       </main>
 
+      {isVault && <VaultSignDialog />}
       {isLedger && (
         <LedgerAddressFinder
           open={finderOpen}
@@ -505,12 +515,14 @@ function ReceivePanel({ address, chainName }: { address: string; chainName: stri
 
 function SendPanel({
   chainId,
+  vault,
   getSigningKey,
   from,
   ledgerIndex,
   ledgerAccountIndex,
 }: {
   chainId: ChainId;
+  vault: { pairing: VaultEvmPairing; index: number } | null;
   getSigningKey: SigningKeySource;
   from: string;
   ledgerIndex: number | null;
@@ -586,7 +598,12 @@ function SendPanel({
     setStatus("");
     try {
       let tx;
-      if (ledgerIndex !== null) {
+      if (vault) {
+        setStatus("Waiting for HME Vault signature…");
+        tx = assetIdx === "native"
+          ? await vaultSend({ pairing: vault.pairing, index: vault.index, from, chainId, to: to.trim(), native: amount })
+          : await vaultSend({ pairing: vault.pairing, index: vault.index, from, chainId, to: to.trim(), token: { info: tokenList[Number(assetIdx)], amount } });
+      } else if (ledgerIndex !== null) {
         setStatus("Connecting to Ledger…");
         const { eth } = await connectLedger();
         setStatus("Awaiting confirmation on device…");
@@ -679,7 +696,7 @@ function SendPanel({
         </div>
 
         <Button type="submit" disabled={busy} className="font-mono">
-          {busy ? (isLedger ? "Sign on Ledger…" : "Signing & broadcasting…") : "Review & Send →"}
+          {busy ? (vault ? "Sign on HME Vault…" : isLedger ? "Sign on Ledger…" : "Signing & broadcasting…") : "Review & Send →"}
         </Button>
         {busy && status && <p className="font-mono text-xs text-muted-foreground">{status}</p>}
         {isLedger && !busy && (
@@ -1253,6 +1270,7 @@ function ScanPanel({
   const addresses = useMemo(() => {
     if (secret.kind === "mnemonic") return deriveAddresses(secret.value, scanCount, 0);
     if (secret.kind === "ledger") return deriveAddressesFromXpub(secret.value, scanCount, 0, getLedgerAccountIndexFromXpub(secret.value));
+    if (secret.kind === "vault") return vaultAddresses(decodeVaultSecret(secret.value).xpub, scanCount, 0);
     return [];
   }, [secret, scanCount]);
 
@@ -1313,6 +1331,13 @@ function ScanPanel({
       amount = found.formatted;
     }
 
+    if (secret.kind === "vault") {
+      setStatus("Waiting for HME Vault signature…");
+      const pairing = decodeVaultSecret(secret.value);
+      return asset === "native"
+        ? await vaultSend({ pairing, index: row.index, from: row.address, chainId, to: destination.trim(), native: amount })
+        : await vaultSend({ pairing, index: row.index, from: row.address, chainId, to: destination.trim(), token: { info: asset, amount } });
+    }
     if (secret.kind === "ledger") {
       setStatus("Awaiting Ledger confirmation…");
       const { eth } = await connectLedger();
@@ -1414,7 +1439,7 @@ function ScanPanel({
       toast.info("Nothing to sweep");
       return;
     }
-    const ledgerNote = isLedger ? `\n\nYou will be prompted on your Ledger for each transaction.` : "";
+    const ledgerNote = isLedger ? `\n\nYou will be prompted on your Ledger for each transaction.` : secret.kind === "vault" ? `\n\nEach balance needs its own HME Vault QR signature (scan out, approve, scan back).` : "";
     const skipNote = skipped > 0 ? `\n\n${skipped} token balance${skipped === 1 ? "" : "s"} below $${minUsd} will be skipped.` : "";
     if (!confirm(`Sweep ${jobs.length} balance${jobs.length === 1 ? "" : "s"} ≥ $${minUsd} → ${destination}?${ledgerNote}${skipNote}\n\nFailures will be skipped and reported at the end.`)) {
       return;
@@ -1473,7 +1498,9 @@ function ScanPanel({
           <Button variant="outline" onClick={() => setDestination(defaultDestination)} className="font-mono whitespace-nowrap">Use #0</Button>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          {isLedger
+          {secret.kind === "vault"
+            ? "Each sweep is one HME Vault signature: show the QR to the Vault, approve, scan the signed QR back. Sweep native last — token sweeps need native gas at the source."
+            : isLedger
             ? "Each sweep will prompt your Ledger device. Sweep native last — token sweeps need native gas at the source."
             : "Sweep native last — token sweeps need native gas at the source address."}
         </p>
@@ -1669,7 +1696,16 @@ function FundGasPanel({
     setStatus("");
     try {
       let tx;
-      if (secret.kind === "ledger") {
+      if (secret.kind === "vault") {
+        // Vault refuses contract calls like Disperse: one plain send per address.
+        const pairing = decodeVaultSecret(secret.value);
+        for (let k = 0; k < recipients.length; k++) {
+          setStatus(`HME Vault top-up ${k + 1}/${recipients.length}…`);
+          tx = await vaultSend({ pairing, index: 0, from: sourceAddress, chainId, to: recipients[k], native: formatEther(values[k]) });
+          toast.success(`Top-up ${k + 1}/${recipients.length}: ${tx.hash.slice(0, 12)}…`);
+        }
+        if (!tx) return;
+      } else if (secret.kind === "ledger") {
         setStatus("Awaiting Ledger confirmation (Blind Signing required for Disperse)…");
         const { eth } = await connectLedger();
         const { data, value } = encodeDisperseEther(recipients, values);

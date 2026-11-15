@@ -4,7 +4,8 @@ import type { ChainId } from "./chains";
 export type Secret =
   | { kind: "mnemonic"; value: string }
   | { kind: "privkey"; value: string }
-  | { kind: "ledger"; value: string }; // value = account xpub
+  | { kind: "ledger"; value: string } // value = account xpub
+  | { kind: "vault"; value: string }; // value = JSON {fp, xpub}, watch-only
 
 type WalletState = {
   secret: Secret | null;

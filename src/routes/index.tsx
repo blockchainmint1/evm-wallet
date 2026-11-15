@@ -70,7 +70,7 @@ function Home() {
           BIP39 seed, BIP44 derivation (m/44'/60'/0'), reveal your account xpub, derive addresses, send native and ERC-20 tokens on Ethereum, BSC, and Base. Encrypted with your password. Keys never leave this device.
         </p>
 
-        <div className="mt-12 grid gap-4 md:grid-cols-3">
+        <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {hasWallet ? (
             <Card className="border-primary p-6 md:col-span-3">
               <form onSubmit={doUnlock} className="flex flex-col gap-4 md:flex-row md:items-end">
@@ -115,6 +115,14 @@ function Home() {
               <div className="font-mono text-xs uppercase tracking-widest text-primary">03</div>
               <div className="mt-3 text-xl font-semibold">Connect Ledger</div>
               <p className="mt-2 text-sm text-muted-foreground">Read xpub and sign on-device via WebHID. Your seed never leaves the hardware.</p>
+            </Card>
+          </Link>
+
+          <Link to="/vault">
+            <Card className="h-full cursor-pointer p-6 transition-colors hover:border-primary">
+              <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">04</div>
+              <div className="mt-3 text-xl font-semibold">Pair HME Vault</div>
+              <p className="mt-2 text-sm text-muted-foreground">Scan your offline Vault's pairing QR, then sign payments on the Vault phone by QR.</p>
             </Card>
           </Link>
         </div>
