@@ -31,3 +31,8 @@ Remaining audit work: strict nonce-based script policy needs coordinated hosting
 - [x] Test message signing, locked-session access and regression rules; 75 tests pass, save v1.11.3.
 
 Hardware signing and funded on-chain completion cannot be exercised without Bobby's Ledger or an authorized funded test wallet. Browser review checks used a disposable wallet and simulated balances; no funds were sent. Rate limiting is deferred because the platform has no standard primitive.
+
+## THORChain switch (v1.12.0)
+- [x] Replace LI.FI Swap and Bridge with native THORChain routes (Ethereum, Base, BNB Smart Chain); remove LI.FI code.
+- [x] Pinned routers, two-server vault check, wallet-built memo with 1% after-fee floor, exact approvals; 10 new tests.
+- [ ] First real swap with funds and a Ledger confirmation (needs Bobby's device and funds).

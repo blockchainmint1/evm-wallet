@@ -2,30 +2,33 @@ import { useEffect, useRef, useState } from "react";
 import { formatUnits } from "ethers";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { SafeQuote } from "@/lib/wallet/quote-safety";
+import type { ThorAsset, ThorQuote } from "@/lib/wallet/thorchain";
 
-export type RouteReview = { quote: SafeQuote; source: string; destination: string; send: string; receiveSymbol: string; receiveDecimals: number; nativeSymbol: string; recipient: string };
+export type ThorReview = { quote: ThorQuote; fromAsset: ThorAsset; toAsset: ThorAsset; fromNetwork: string; toNetwork: string; nativeSymbol: string };
+const units = (v: string) => (Number(v) / 1e8).toLocaleString(undefined, { maximumFractionDigits: 8 });
 
-export function useRouteReview() {
-  const [review, setReview] = useState<RouteReview | null>(null);
+export function useThorReview() {
+  const [review, setReview] = useState<ThorReview | null>(null);
   const resolve = useRef<((ok: boolean) => void) | null>(null);
   const finish = (ok: boolean) => { resolve.current?.(ok); resolve.current = null; setReview(null); };
   useEffect(() => () => { resolve.current?.(false); }, []);
+  const q = review?.quote;
   return {
-    requestReview: (next: RouteReview) => new Promise<boolean>((done) => { resolve.current?.(false); resolve.current = done; setReview(next); }),
+    requestReview: (next: ThorReview) => new Promise<boolean>((done) => { resolve.current?.(false); resolve.current = done; setReview(next); }),
     dialog: <Dialog open={review !== null} onOpenChange={(open) => { if (!open) finish(false); }}>
       <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto">
-        <DialogHeader><DialogTitle>Review transaction</DialogTitle><DialogDescription>{review?.source} → {review?.destination}</DialogDescription></DialogHeader>
-        {review && <dl className="space-y-3 text-sm">
-          <div><dt className="text-muted-foreground">Send</dt><dd>{review.send}</dd></div>
-          <div><dt className="text-muted-foreground">Minimum received</dt><dd>{formatUnits(review.quote.estimate.toAmountMin, review.receiveDecimals)} {review.receiveSymbol}</dd></div>
-          <div><dt className="text-muted-foreground">Receiving wallet</dt><dd className="break-all font-mono text-xs">{review.recipient}</dd></div>
-          <div><dt className="text-muted-foreground">Destination contract</dt><dd className="break-all font-mono text-xs">{review.quote.transactionRequest.to}</dd></div>
-          <div><dt className="text-muted-foreground">Approved spender</dt><dd className="break-all font-mono text-xs">{review.quote.estimate.approvalAddress}</dd></div>
-          <div><dt className="text-muted-foreground">Native currency sent (including route fees)</dt><dd>{formatUnits(review.quote.transactionRequest.value, 18)} {review.nativeSymbol}</dd></div>
-          <div><dt className="text-muted-foreground">Network fee estimate</dt><dd>{review.quote.estimate.gasCosts?.map((g) => g.amountUSD ? `$${g.amountUSD}` : "Unavailable").join(" + ") || "Unavailable"}</dd></div>
-          <div><dt className="text-muted-foreground">Route</dt><dd>{review.quote.toolDetails?.name ?? review.quote.tool}</dd></div>
-          <p className="text-xs text-muted-foreground">Token approvals may require separate network fees. Final fees can change before confirmation.</p>
+        <DialogHeader><DialogTitle>Review THORChain transaction</DialogTitle><DialogDescription>{review?.fromNetwork} → {review?.toNetwork}</DialogDescription></DialogHeader>
+        {review && q && <dl className="space-y-3 text-sm">
+          <div><dt className="text-muted-foreground">Send</dt><dd>{formatUnits(q.rawIn, review.fromAsset.decimals)} {review.fromAsset.symbol}</dd></div>
+          <div><dt className="text-muted-foreground">Expected to receive</dt><dd>{units(q.expectedOut)} {review.toAsset.symbol} on {review.toNetwork}</dd></div>
+          <div><dt className="text-muted-foreground">Minimum received (otherwise refunded)</dt><dd>{units(q.minimumOut)} {review.toAsset.symbol}</dd></div>
+          <div><dt className="text-muted-foreground">THORChain fees (already taken out)</dt><dd>{units(q.feeOut)} {review.toAsset.symbol} ({(q.feeBps / 100).toFixed(2)}%)</dd></div>
+          <div><dt className="text-muted-foreground">Receiving wallet</dt><dd className="break-all font-mono text-xs">{q.destination}</dd></div>
+          <div><dt className="text-muted-foreground">THORChain router (pinned)</dt><dd className="break-all font-mono text-xs">{q.router}</dd></div>
+          <div><dt className="text-muted-foreground">THORChain vault (confirmed by two servers)</dt><dd className="break-all font-mono text-xs">{q.inbound}</dd></div>
+          {review.fromAsset.kind === "token" && <div><dt className="text-muted-foreground">Approval</dt><dd>Exactly {formatUnits(q.rawIn, review.fromAsset.decimals)} {review.fromAsset.symbol} for the router</dd></div>}
+          <div><dt className="text-muted-foreground">Swap instruction</dt><dd className="break-all font-mono text-xs">{q.memo}</dd></div>
+          <p className="text-xs text-muted-foreground">Network gas in {review.nativeSymbol} is extra. Token approvals need separate confirmations.</p>
         </dl>}
         <DialogFooter><Button variant="outline" onClick={() => finish(false)}>Cancel</Button><Button onClick={() => finish(true)}>Confirm transaction</Button></DialogFooter>
       </DialogContent>

@@ -6,7 +6,7 @@ export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
       { title: "Privacy — EVM Wallet" },
-      { name: "description", content: "How EVM Wallet protects local keys and uses hosted RPC connections, LI.FI, and visitor analytics." },
+      { name: "description", content: "How EVM Wallet protects local keys and uses hosted RPC connections, THORChain, and visitor analytics." },
       { property: "og:title", content: "Privacy — EVM Wallet" },
       { property: "og:description", content: "Local key storage, hosted network connections, swap services, and visitor analytics." },
       { property: "og:type", content: "website" },
@@ -55,8 +55,8 @@ function PrivacyPage() {
               Hosting infrastructure can process your IP address and request details. Upstream providers
               receive queried public addresses and signed transactions through the relay, not your secret keys.
               The relay does not explicitly forward your browser’s IP address to these providers.
-              Swap and bridge requests send public wallet addresses, networks, tokens, and amounts to LI.FI
-              through our hosted service. Signed transactions become visible on public blockchains.
+              Swap and bridge requests send public wallet addresses, networks, coins, and amounts to public
+              THORChain servers (Liquify, IBS, Rorcual, and THORChain's own) through our hosted service. Signed transactions become visible on public blockchains.
               Provider and hosting log retention is not verified by this policy.
             </p>
           </div>

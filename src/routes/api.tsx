@@ -6,7 +6,7 @@ export const Route = createFileRoute("/api")({
   head: () => ({
     meta: [
       { title: "API — EVM Wallet" },
-      { name: "description", content: "How EVM Wallet uses restricted hosted RPC relays and LI.FI while keeping signing keys on your device." },
+      { name: "description", content: "How EVM Wallet uses restricted hosted RPC relays and THORChain while keeping signing keys on your device." },
       { property: "og:title", content: "API — EVM Wallet" },
       { property: "og:description", content: "Hosted blockchain connections and quote services; local wallet signing." },
       { property: "og:type", content: "website" },
@@ -35,7 +35,7 @@ function ApiPage() {
           <p>
             EVM Wallet signs locally in your browser or on your Ledger. Hosted relays forward balance
             reads and already-signed transactions to Alchemy or Zero Chill. Our services do not hold
-            your recovery phrase or private key. LI.FI offers and bridge status use a hosted quote service.
+            your recovery phrase or private key. THORChain swap prices and progress checks use a hosted quote service.
           </p>
 
           <div>

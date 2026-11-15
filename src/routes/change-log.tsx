@@ -12,6 +12,17 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.12.0",
+    date: "2026-11-15",
+    changes: [
+      "Swap and Bridge now route natively through THORChain on Ethereum, Base, and BNB Smart Chain; LI.FI removed",
+      "Every route checks THORChain's pinned router, confirms the deposit vault with two independent servers, and honors network pauses",
+      "The signed swap instruction is rebuilt by the wallet and bound to your receiving wallet with at least 99% of the quoted payout, otherwise THORChain refunds",
+      "Token approvals are for the exact amount only; quotes that expire during approval are refreshed and shown for review again",
+      "Polygon swaps and bridging are no longer available because THORChain does not support Polygon",
+    ],
+  },
+  {
     version: "v1.11.3",
     date: "2026-11-15",
     changes: [
