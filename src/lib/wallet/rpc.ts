@@ -140,3 +140,16 @@ export async function getNativeSweepCost(chainId: ChainId): Promise<bigint> {
   return 21000n * maxFee;
 }
 
+/** Network cost for this exact token sweep, with the same 20% gas headroom used at signing. */
+export async function estimateTokenSweepCost(chainId: ChainId, token: TokenInfo, from: string, to: string, amount: bigint): Promise<bigint> {
+  if (amount <= 0n) throw new Error("Token amount must be positive.");
+  const p = getProvider(chainId);
+  const contract = new Contract(token.address, ERC20_ABI, p);
+  const data = contract.interface.encodeFunctionData("transfer", [to, amount]);
+  const [estimatedGas, maxFee] = await Promise.all([
+    p.estimateGas({ from, to: token.address, data, value: 0n }),
+    getEffectiveGasPrice(chainId, p),
+  ]);
+  return ((estimatedGas * 12n) / 10n) * maxFee;
+}
+

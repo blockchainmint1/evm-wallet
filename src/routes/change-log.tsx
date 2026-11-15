@@ -12,6 +12,17 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.13.1",
+    date: "2026-11-15",
+    changes: [
+      "Vault QR transfers show clickable part dots, playback controls, captured-part dots and missing-part numbers",
+      "Gas top-ups and sweeps show their batch number in the Vault signing dialog and keep a final progress summary on screen",
+      "Vault gas funding no longer requires the Disperse contract; each address receives a separate plain payment signed by the Vault",
+      "Smart top-ups estimate each real token sweep and reject an amount that would leave an address short of gas",
+      "Funding checks include every Vault payment's network fee; Sweep All moves tokens before native coins and preserves address #0",
+    ],
+  },
+  {
     version: "v1.13.0",
     date: "2026-11-15",
     changes: [

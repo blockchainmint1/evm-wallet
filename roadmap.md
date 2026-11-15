@@ -37,8 +37,11 @@ Hardware signing and funded on-chain completion cannot be exercised without Bobb
 - [x] Pinned routers, two-server vault check, wallet-built memo with 1% after-fee floor, exact approvals; 10 new tests.
 - [ ] First real swap with funds and a Ledger confirmation (needs Bobby's device and funds).
 
-## HME Vault (v1.13.0)
+## HME Vault (v1.13.x)
 - [x] Pair Vault by QR (EVM key only), scan/sweep its addresses, sign sends/sweeps/top-ups by QR
+- [x] Add animated-QR part dots, direct part selection, and per-part scan progress
+- [x] Guide Vault gas funding and sweeping with clear per-address signing progress
+- [x] Test and browser-verify the updated Vault flow; save an auditor review packet
 - [ ] Real Vault phone round trip with a small amount (needs Bobby's device)
 - [ ] Vault THORChain swaps (needs memo `/1/1` alignment and approval support in Vault)
 

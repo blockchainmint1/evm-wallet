@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatUnits } from "ethers";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,6 +13,11 @@ export function VaultSignDialog() {
   const [step, setStep] = useState<"show" | "scan">("show");
   const [pasted, setPasted] = useState("");
   const [error, setError] = useState("");
+  useEffect(() => {
+    setStep("show");
+    setPasted("");
+    setError("");
+  }, [req]);
   if (!req) return null;
   const i = req.intent;
   const fee = BigInt(i.gas) * BigInt(i.maxFeePerGas ?? i.gasPrice ?? "0");
@@ -28,6 +33,10 @@ export function VaultSignDialog() {
           <DialogTitle className="font-mono text-xs uppercase tracking-widest">Sign with HME Vault</DialogTitle>
           <DialogDescription className="text-sm">{req.summary}</DialogDescription>
         </DialogHeader>
+        <div className="grid grid-cols-2 gap-2 font-mono text-[10px] uppercase tracking-widest" aria-label={`Vault signing step ${step === "show" ? 1 : 2} of 2`}>
+          <div className={`rounded border px-3 py-2 ${step === "show" ? "border-primary text-primary" : "border-border text-muted-foreground"}`}>1 · Show request</div>
+          <div className={`rounded border px-3 py-2 ${step === "scan" ? "border-primary text-primary" : "border-border text-muted-foreground"}`}>2 · Read signature</div>
+        </div>
         <div className="space-y-1 rounded border border-border p-3 font-mono text-[11px] text-muted-foreground break-all">
           <div>From: {i.from} ({i.path})</div>
           <div>To: {i.to}</div>

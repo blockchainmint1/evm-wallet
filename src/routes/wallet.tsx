@@ -35,6 +35,7 @@ import {
 } from "@/lib/wallet/ledger";
 import {
   estimateNativeSweep,
+  estimateTokenSweepCost,
   fetchTokenMeta,
   formatUnits,
   getNativeBalance,
@@ -65,6 +66,7 @@ import { SignPanel } from "@/components/wallet/sign-panel";
 import { VaultSignDialog } from "@/components/wallet/vault/vault-sign-dialog";
 import { decodeVaultSecret, vaultAddresses, type VaultEvmPairing } from "@/lib/wallet/vault/pairing";
 import { vaultSend } from "@/lib/wallet/vault/send";
+import { buildSweepPlan, recoveryGasCost, sweepFundingShortfall, vaultFundingRequirement } from "@/lib/wallet/recovery-plan";
 
 
 export const Route = createFileRoute("/wallet")({
@@ -1316,7 +1318,7 @@ function ScanPanel({
     }
   }
 
-  async function executeSweep(row: ScanRow, asset: "native" | TokenInfo): Promise<{ hash: string } | null> {
+  async function executeSweep(row: ScanRow, asset: "native" | TokenInfo, operation?: string): Promise<{ hash: string } | null> {
     let amount: string;
     if (asset === "native") {
       setStatus("Estimating gas…");
@@ -1335,8 +1337,8 @@ function ScanPanel({
       setStatus("Waiting for HME Vault signature…");
       const pairing = decodeVaultSecret(secret.value);
       return asset === "native"
-        ? await vaultSend({ pairing, index: row.index, from: row.address, chainId, to: destination.trim(), native: amount })
-        : await vaultSend({ pairing, index: row.index, from: row.address, chainId, to: destination.trim(), token: { info: asset, amount } });
+        ? await vaultSend({ pairing, index: row.index, from: row.address, chainId, to: destination.trim(), native: amount, summary: operation })
+        : await vaultSend({ pairing, index: row.index, from: row.address, chainId, to: destination.trim(), token: { info: asset, amount }, summary: operation });
     }
     if (secret.kind === "ledger") {
       setStatus("Awaiting Ledger confirmation…");
@@ -1410,26 +1412,13 @@ function ScanPanel({
       return;
     }
     const dest = destination.trim().toLowerCase();
-    // Build job list: tokens first per row, then native last (so token gas isn't spent first)
-    type Job = { row: ScanRow; asset: "native" | TokenInfo };
-    const jobs: Job[] = [];
+    // Tokens first, native last, so sweeping native cannot remove token gas.
+    // Address #0 remains the funding source even when another destination is used.
     const visible = rows.filter((r) => r.tokens.length > 0 || !hideNative);
-    for (const row of visible) {
-      if (row.index === 0) continue; // Address 0 is the destination wallet itself
-      if (row.address.toLowerCase() === dest) continue;
-      for (const t of row.tokens) {
-        if (meetsMinUsd(t.token, t.formatted)) {
-          jobs.push({ row, asset: t.token });
-        }
-      }
-    }
-    if (!hideNative) {
-      for (const row of visible) {
-        if (row.index === 0) continue; // Address 0 is the destination wallet itself
-        if (row.address.toLowerCase() === dest) continue;
-        if (row.native.raw > 0n) jobs.push({ row, asset: "native" });
-      }
-    }
+    const jobs = buildSweepPlan(visible, { destination: dest, hideNative, includeToken: (token, row) => {
+      const found = row.tokens.find((t) => t.token.address === token.address);
+      return found ? meetsMinUsd(token, found.formatted) : false;
+    } });
     const skipped = visible.reduce((acc, row) => {
       if (row.index === 0) return acc;
       if (row.address.toLowerCase() === dest) return acc;
@@ -1450,9 +1439,9 @@ function ScanPanel({
       const { row, asset } = jobs[i];
       const key = `${row.index}-${asset === "native" ? "native" : asset.address}`;
       setSweepingKey(key);
-      setStatus(`Sweeping ${i + 1}/${jobs.length}…`);
+      setStatus(`Sweep ${i + 1} of ${jobs.length} · ${asset === "native" ? chain.symbol : asset.symbol} from #${row.index}`);
       try {
-        const tx = await executeSweep(row, asset);
+        const tx = await executeSweep(row, asset, `Sweep ${i + 1} of ${jobs.length}`);
         if (tx) {
           ok++;
           toast.success(`#${row.index} ${asset === "native" ? chain.symbol : asset.symbol}: ${tx.hash.slice(0, 12)}…`);
@@ -1463,7 +1452,7 @@ function ScanPanel({
       }
     }
     setSweepingKey(null);
-    setStatus("");
+    setStatus(failed === 0 ? `Finished: ${ok} of ${jobs.length} balances broadcast.` : `Finished: ${ok} broadcast, ${failed} need review. Check the errors and explorer before retrying anything.`);
     if (failed === 0) toast.success(`Swept ${ok}/${jobs.length} balances`);
     else toast.warning(`Swept ${ok}/${jobs.length} — ${failed} failed`);
   }
@@ -1510,6 +1499,18 @@ function ScanPanel({
         </label>
       </div>
 
+      {secret.kind === "vault" && (
+        <div className="mt-5 rounded border border-primary/30 bg-primary/5 p-4">
+          <div className="font-mono text-xs uppercase tracking-widest text-primary">Your Vault recovery order</div>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
+            <li>Scan the address range.</li>
+            <li>Use <b className="text-foreground">Smart top-up</b> below to fund token addresses that lack gas. Sign one payment per address.</li>
+            <li>After those payments confirm, press <b className="text-foreground">Scan</b> again, then use <b className="text-foreground">Sweep All</b>.</li>
+          </ol>
+          <p className="mt-2 text-xs text-muted-foreground">Tokens are swept before native coins. Turn off “Hide {chain.symbol} balances” to include native coins. Address #0 stays untouched as the funding source.</p>
+        </div>
+      )}
+
       <FundGasPanel
         chainId={chainId}
         secret={secret}
@@ -1517,6 +1518,7 @@ function ScanPanel({
         rows={rows}
         scanCount={scanCount}
         addresses={addresses}
+        destination={destination}
       />
 
 
@@ -1595,7 +1597,7 @@ function ScanPanel({
         </div>
       )}
 
-      {sweepingKey && status && <p className="mt-3 font-mono text-xs text-muted-foreground">{status}</p>}
+      {status && <p role="status" aria-live="polite" className="mt-3 rounded border border-border bg-muted/30 p-3 font-mono text-xs text-muted-foreground">{status}</p>}
     </Card>
   );
 }
@@ -1609,6 +1611,7 @@ function FundGasPanel({
   rows,
   scanCount,
   addresses,
+  destination,
 }: {
   chainId: ChainId;
   secret: Secret;
@@ -1616,10 +1619,14 @@ function FundGasPanel({
   rows: ScanRow[];
   scanCount: number;
   addresses: { index: number; address: string }[];
+  destination: string;
 }) {
   const chain = CHAINS[chainId];
   const disperseAddr = getDisperseAddress(chainId);
   const isLedger = secret.kind === "ledger";
+  const isVault = secret.kind === "vault";
+  // Vault top-ups are plain native transfers, so they do not need Disperse.
+  const canFund = isVault || Boolean(disperseAddr);
   const [equalAmount, setEqualAmount] = useState("");
   const [smartAmount, setSmartAmount] = useState("0.001");
   const [skipZero, setSkipZero] = useState(true);
@@ -1630,6 +1637,9 @@ function FundGasPanel({
   const [sourceBalance, setSourceBalance] = useState<bigint | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [qrReason, setQrReason] = useState<string | null>(null);
+  const [tokenSweepCosts, setTokenSweepCosts] = useState<Record<number, bigint[]>>({});
+  const [gasEstimatesPending, setGasEstimatesPending] = useState(false);
+  const [gasEstimateFailures, setGasEstimateFailures] = useState(0);
 
   async function refreshSourceBalance() {
     try {
@@ -1651,61 +1661,106 @@ function FundGasPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chainId, sourceAddress]);
 
+  // Estimate the actual token transfers. A plain 21,000-gas payment is not a
+  // sufficient benchmark for an ERC-20 sweep, especially on a busy network.
+  const estimateDestination = /^0x[a-fA-F0-9]{40}$/.test(destination.trim()) ? destination.trim() : sourceAddress;
+  useEffect(() => {
+    let cancelled = false;
+    const tokenRows = rows.filter((row) => row.tokens.length > 0 && row.index !== 0);
+    setTokenSweepCosts({});
+    setGasEstimateFailures(0);
+    setGasEstimatesPending(tokenRows.length > 0);
+    void Promise.all(tokenRows.map(async (row) => {
+      try {
+        const costs = await Promise.all(row.tokens.map((t) => estimateTokenSweepCost(chainId, t.token, row.address, estimateDestination, t.raw)));
+        return { index: row.index, costs };
+      } catch {
+        return null;
+      }
+    })).then((estimates) => {
+      if (cancelled) return;
+      const next: Record<number, bigint[]> = {};
+      let failures = 0;
+      for (const estimate of estimates) {
+        if (estimate) next[estimate.index] = estimate.costs;
+        else failures++;
+      }
+      setTokenSweepCosts(next);
+      setGasEstimateFailures(failures);
+      setGasEstimatesPending(false);
+    });
+    return () => { cancelled = true; };
+  }, [chainId, rows, estimateDestination]);
 
-  // Suggested per-address amount = ~1.5x a single sweep tx
-  const suggested = sweepCost ? formatEther((sweepCost * 150n) / 100n) : "";
+  // Include every token at the address and the final native sweep. The estimates
+  // include 20% gas headroom; suggest another 20% for fee movement.
+  const suggested = sweepCost ? formatEther((rows.reduce((max, row) => {
+    const required = recoveryGasCost(tokenSweepCosts[row.index] ?? [], sweepCost);
+    return required > max ? required : max;
+  }, sweepCost) * 120n) / 100n) : "";
 
-  // Smart top-up: addresses with tokens but native < sweepCost. Each gets a flat configurable amount.
+  // Smart top-up: token holders whose current native balance cannot cover the real sweep estimate.
   const smartTargets = useMemo(() => {
     if (!sweepCost) return [];
     let flat: bigint;
     try { flat = smartAmount && Number(smartAmount) > 0 ? ethToWei(smartAmount) : 0n; }
     catch { flat = 0n; }
     return rows
-      .filter((r) => r.tokens.length > 0 && r.index !== 0 && r.native.raw < sweepCost)
-      .map((r) => ({ index: r.index, address: r.address, topUp: flat, currentNative: r.native.raw }));
-  }, [rows, sweepCost, smartAmount]);
+      .map((r) => ({ row: r, requiredCost: recoveryGasCost(tokenSweepCosts[r.index] ?? [], sweepCost) }))
+      .filter(({ row, requiredCost }) => row.tokens.length > 0 && row.index !== 0 && row.native.raw < requiredCost)
+      .map(({ row, requiredCost }) => ({ index: row.index, address: row.address, topUp: flat, currentNative: row.native.raw, requiredCost }));
+  }, [rows, sweepCost, smartAmount, tokenSweepCosts]);
 
 
   const smartTotal = smartTargets.reduce((a, t) => a + t.topUp, 0n);
 
   async function doFund(recipients: string[], values: bigint[], label: string) {
-    if (!disperseAddr) return;
+    if (!canFund) return;
     if (recipients.length === 0) {
       toast.error("No recipients to fund");
       return;
     }
     const total = values.reduce((a, b) => a + b, 0n);
 
-    // Balance gate — surface the QR if #0 doesn't have enough native.
+    // Include every Vault payment's own gas, not just the amounts being sent.
+    const perFundingFee = isVault ? sweepCost : null;
+    if (isVault && perFundingFee === null) {
+      toast.error("The network fee isn't available yet. Try funding again in a moment.");
+      return;
+    }
+    const required = perFundingFee === null ? total : vaultFundingRequirement(total, perFundingFee, recipients.length);
     const bal = await refreshSourceBalance();
-    if (bal !== null && bal < total) {
-      const short = formatEther(total - bal);
-      setQrReason(`#0 needs ~${short} more ${chain.symbol} — scan to top it up.`);
+    if (bal !== null && bal < required) {
+      const short = formatEther(required - bal);
+      setQrReason(`#0 needs about ${short} more ${chain.symbol}, including the funding payments' network fees. Scan to top it up.`);
       setQrOpen(true);
-      toast.error(`Insufficient balance on #0 — need ${short} more ${chain.symbol}`);
+      toast.error(`Insufficient balance on #0 — need about ${short} more ${chain.symbol}`);
       return;
     }
 
+    const method = isVault ? `as ${recipients.length} separate HME Vault payment${recipients.length === 1 ? "" : "s"}` : "via Disperse";
     if (!confirm(
-      `Send ${formatEther(total)} ${chain.symbol} total to ${recipients.length} address${recipients.length === 1 ? "" : "es"} via Disperse on ${chain.name}? (${label})`,
+      `Send ${formatEther(total)} ${chain.symbol} total to ${recipients.length} address${recipients.length === 1 ? "" : "es"} ${method} on ${chain.name}? (${label})${isVault ? `\n\nAbout ${formatEther(required - total)} ${chain.symbol} is also needed for network fees. You will sign each top-up separately.` : ""}`,
     )) return;
 
 
     setBusy(label === "Smart top-up" ? "smart" : "equal");
     setStatus("");
+    let completed = 0;
     try {
       let tx;
       if (secret.kind === "vault") {
         // Vault refuses contract calls like Disperse: one plain send per address.
         const pairing = decodeVaultSecret(secret.value);
         for (let k = 0; k < recipients.length; k++) {
-          setStatus(`HME Vault top-up ${k + 1}/${recipients.length}…`);
-          tx = await vaultSend({ pairing, index: 0, from: sourceAddress, chainId, to: recipients[k], native: formatEther(values[k]) });
+          setStatus(`Gas top-up ${k + 1} of ${recipients.length} · waiting for HME Vault`);
+          tx = await vaultSend({ pairing, index: 0, from: sourceAddress, chainId, to: recipients[k], native: formatEther(values[k]), summary: `Gas top-up ${k + 1} of ${recipients.length}` });
+          completed++;
           toast.success(`Top-up ${k + 1}/${recipients.length}: ${tx.hash.slice(0, 12)}…`);
         }
         if (!tx) return;
       } else if (secret.kind === "ledger") {
+        if (!disperseAddr) throw new Error(`Disperse is not available on ${chain.name}.`);
         setStatus("Awaiting Ledger confirmation (Blind Signing required for Disperse)…");
         const { eth } = await connectLedger();
         const { data, value } = encodeDisperseEther(recipients, values);
@@ -1720,16 +1775,25 @@ function FundGasPanel({
       toast.success("Broadcast: " + tx.hash.slice(0, 12) + "…");
       showTxSuccess({ hash: tx.hash, chainId });
       refreshSourceBalance();
+      setStatus(isVault ? `Finished: ${completed} of ${recipients.length} gas top-ups broadcast. Wait for confirmation, then scan again before sweeping.` : "Funding transaction broadcast.");
 
     } catch (e) {
+      setStatus(isVault && completed > 0 ? `Stopped after ${completed} of ${recipients.length} top-ups were broadcast. Do not repeat those payments; check the last error and explorer, then scan again.` : "Funding stopped. No further payments were started. Check the last error and explorer before retrying.");
       toast.error((e as Error).message);
     } finally {
       setBusy(null);
-      setStatus("");
     }
   }
 
   function fundSmart() {
+    if (gasEstimatesPending) { toast.info("Still estimating token gas"); return; }
+    if (gasEstimateFailures > 0) { toast.error("Some token gas costs couldn't be estimated. Use Fund all equally or sweep those addresses individually."); return; }
+    const short = smartTargets.find((t) => sweepFundingShortfall(t.currentNative, t.topUp, t.requiredCost) > 0n);
+    if (short) {
+      const missing = sweepFundingShortfall(short.currentNative, short.topUp, short.requiredCost);
+      toast.error(`#${short.index} would still be about ${formatEther(missing)} ${chain.symbol} short. Use the suggested amount or enter more.`);
+      return;
+    }
     const recipients = smartTargets.map((t) => t.address);
     const values = smartTargets.map((t) => t.topUp);
     void doFund(recipients, values, "Smart top-up");
@@ -1756,7 +1820,7 @@ function FundGasPanel({
         <div>
           <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Fund gas · from #0</div>
           <p className="mt-1 text-xs text-muted-foreground">
-            One on‑chain tx funds many addresses via the Disperse contract. Source: {shorten(sourceAddress)}
+            {isVault ? "One plain payment per address, each signed on your Vault." : "One on-chain transaction funds many addresses via Disperse."} Source: {shorten(sourceAddress)}
             {sourceBalance !== null && (
               <> · <span className="font-mono">{formatEther(sourceBalance)} {chain.symbol}</span></>
             )}
@@ -1778,7 +1842,7 @@ function FundGasPanel({
       </div>
 
 
-      {!disperseAddr && (
+      {!canFund && (
         <p className="mt-3 rounded border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">
           Disperse contract not deployed on {chain.name}.
         </p>
@@ -1818,13 +1882,15 @@ function FundGasPanel({
             )}
           </div>
           <div className="mt-3 font-mono text-xs">
-            {smartTargets.length === 0
+            {gasEstimatesPending
+              ? <span className="text-muted-foreground">Estimating each token sweep…</span>
+              : smartTargets.length === 0
               ? <span className="text-muted-foreground">No targets {rows.length === 0 ? "(scan first)" : "(everyone has enough gas)"}</span>
               : <>
                   {smartTargets.length} address{smartTargets.length === 1 ? "" : "es"} · total {formatEther(smartTotal)} {chain.symbol}
                   <ul className="mt-2 max-h-32 space-y-0.5 overflow-y-auto text-[10px] text-muted-foreground">
                     {smartTargets.slice(0, 10).map((t) => (
-                      <li key={t.index}>#{t.index} {shorten(t.address)} ← {formatEther(t.topUp)}</li>
+                      <li key={t.index}>#{t.index} {shorten(t.address)} ← {formatEther(t.topUp)} · needs ≈{formatEther(t.requiredCost)}</li>
                     ))}
                     {smartTargets.length > 10 && <li>…and {smartTargets.length - 10} more</li>}
                   </ul>
@@ -1833,12 +1899,15 @@ function FundGasPanel({
 
           <Button
             onClick={fundSmart}
-            disabled={!disperseAddr || busy !== null || smartTargets.length === 0 || !smartAmount || Number(smartAmount) <= 0}
+            disabled={!canFund || busy !== null || gasEstimatesPending || gasEstimateFailures > 0 || smartTargets.length === 0 || !smartAmount || Number(smartAmount) <= 0}
             className="mt-3 w-full font-mono"
             size="sm"
           >
             {busy === "smart" ? "Funding…" : "Fund top‑ups"}
           </Button>
+          {gasEstimateFailures > 0 && !gasEstimatesPending && (
+            <p className="mt-2 text-xs text-destructive">Couldn't estimate gas for {gasEstimateFailures} address{gasEstimateFailures === 1 ? "" : "es"}. Use Fund all equally with a careful amount, or try sweeping individually.</p>
+          )}
         </div>
 
         {/* Equal fund */}
@@ -1880,7 +1949,7 @@ function FundGasPanel({
           </div>
           <Button
             onClick={fundEqual}
-            disabled={!disperseAddr || busy !== null || !equalAmount}
+            disabled={!canFund || busy !== null || !equalAmount}
             className="mt-3 w-full font-mono"
             size="sm"
           >
@@ -1889,7 +1958,7 @@ function FundGasPanel({
         </div>
       </div>
 
-      {busy && status && <p className="mt-3 font-mono text-xs text-muted-foreground">{status}</p>}
+      {status && <p role="status" aria-live="polite" className="mt-3 rounded border border-border bg-muted/30 p-3 font-mono text-xs text-muted-foreground">{status}</p>}
 
       <AddressQrDialog
         open={qrOpen}

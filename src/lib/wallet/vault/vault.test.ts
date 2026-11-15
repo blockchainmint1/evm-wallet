@@ -46,6 +46,15 @@ test("a reply signed by another address, or changed amount/recipient/nonce, is r
   await assert.rejects(async () => verifyVaultSigned(await signedFor(i, 1, { nonce: 1 }), i));
   await assert.rejects(async () => verifyVaultSigned(await signedFor(i, 1, { chainId: 1 }), i));
 });
+test("QR collection reports the exact captured parts for progress dots", () => {
+  const parts = toParts("x".repeat(1000), 240);
+  const collector = new PartCollector();
+  collector.add(parts[3]);
+  collector.add(parts[0]);
+  assert.deepEqual(collector.progress, { have: 2, total: 5 });
+  assert.deepEqual(collector.receivedParts, [1, 4]);
+});
+
 test("multi-part QR round trip reassembles exactly", () => {
   const text = "x".repeat(1000);
   const c = new PartCollector();

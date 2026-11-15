@@ -26,6 +26,8 @@ function askVault(intent: VaultIntent, summary: string) {
 export async function vaultSend(opts: {
   pairing: VaultEvmPairing; index: number; from: string; chainId: ChainId; to: string;
   native?: string; token?: { info: TokenInfo; amount: string };
+  /** Batch context shown above the payment details in the signing dialog. */
+  summary?: string;
 }) {
   const chain = CHAINS[opts.chainId];
   const derived = vaultAddress(opts.pairing.xpub, opts.index);
@@ -48,7 +50,8 @@ export async function vaultSend(opts: {
     const gas = token ? (est * 12n) / 10n : est; // small token headroom
     intent = buildVaultIntent({ fp: opts.pairing.fp, index: opts.index, chainId: chain.chainId, from: derived.address, to: opts.to, nonce, gas: gas < 21_000n ? 21_000n : gas, fees, native, token });
     const what = token ? `${opts.token!.amount} ${opts.token!.info.symbol}` : `${opts.native} ${chain.symbol}`;
-    signed = await askVault(intent, `Send ${what} on ${chain.name} from Vault #${opts.index} to ${opts.to}`);
+    const summary = `Send ${what} on ${chain.name} from Vault #${opts.index} to ${opts.to}`;
+    signed = await askVault(intent, opts.summary ? `${opts.summary} · ${summary}` : summary);
     verifyVaultSigned(signed, intent);
   } catch (e) {
     releaseNonce(chain.chainId, derived.address, nonce);
