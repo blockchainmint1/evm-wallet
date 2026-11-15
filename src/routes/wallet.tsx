@@ -1,3 +1,4 @@
+import { signingKeyForAddress, type SigningKeySource } from "@/lib/wallet/signing-key";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
@@ -20,7 +21,7 @@ import { CHAIN_LIST, CHAINS, type ChainId, type TokenInfo } from "@/lib/wallet/c
 import { stableUsdEstimate } from "@/lib/wallet/scan";
 import { exactBatchApproval } from "@/lib/wallet/approval";
 import { useCustomTokens } from "@/lib/wallet/custom-tokens";
-import { deriveAddresses, derivePrivateKey, xpubFromMnemonic } from "@/lib/wallet/hd";
+import { deriveAddresses, xpubFromMnemonic } from "@/lib/wallet/hd";
 import {
   connectLedger,
   deriveAddressesFromXpub,
@@ -124,11 +125,7 @@ function UnlockedWalletPage() {
   const effectiveIndex = isHd ? selectedIndex : 0;
   const currentAddress = addresses[effectiveIndex]?.address ?? addresses[0].address;
 
-  const privateKey = useMemo(() => {
-    if (secret.kind === "mnemonic") return derivePrivateKey(secret.value, effectiveIndex);
-    if (secret.kind === "privkey") return secret.value;
-    return null; // ledger: no private key available
-  }, [secret, effectiveIndex]);
+  const getSigningKey = signingKeyForAddress(currentAddress, effectiveIndex);
 
   const xpub = useMemo(() => {
     if (secret.kind === "mnemonic") return xpubFromMnemonic(secret.value);
@@ -274,7 +271,7 @@ function UnlockedWalletPage() {
               <TabsContent value="send">
                 <SendPanel
                   chainId={selectedChain}
-                  privateKey={privateKey}
+                  getSigningKey={getSigningKey}
                   from={currentAddress}
                   ledgerIndex={isLedger ? effectiveIndex : null}
                   ledgerAccountIndex={ledgerAccountIndex}
@@ -283,7 +280,7 @@ function UnlockedWalletPage() {
               <TabsContent value="swap">
                 <SwapPanel
                   chainId={selectedChain}
-                  privateKey={privateKey}
+                  getSigningKey={getSigningKey}
                   from={currentAddress}
                   ledgerIndex={isLedger ? effectiveIndex : null}
                   ledgerAccountIndex={ledgerAccountIndex}
@@ -292,7 +289,7 @@ function UnlockedWalletPage() {
               <TabsContent value="bridge">
                 <BridgePanel
                   chainId={selectedChain}
-                  privateKey={privateKey}
+                  getSigningKey={getSigningKey}
                   from={currentAddress}
                   ledgerIndex={isLedger ? effectiveIndex : null}
                   ledgerAccountIndex={ledgerAccountIndex}
@@ -302,7 +299,7 @@ function UnlockedWalletPage() {
               <TabsContent value="multisend">
                 <MultiSendPanel
                   chainId={selectedChain}
-                  privateKey={privateKey}
+                  getSigningKey={getSigningKey}
                   from={currentAddress}
                   ledgerIndex={isLedger ? effectiveIndex : null}
                   ledgerAccountIndex={ledgerAccountIndex}
@@ -310,7 +307,7 @@ function UnlockedWalletPage() {
               </TabsContent>
               <TabsContent value="sign">
                 <SignPanel
-                  privateKey={privateKey}
+                  getSigningKey={getSigningKey}
                   from={currentAddress}
                   ledgerIndex={isLedger ? effectiveIndex : null}
                   ledgerAccountIndex={ledgerAccountIndex}
@@ -508,13 +505,13 @@ function ReceivePanel({ address, chainName }: { address: string; chainName: stri
 
 function SendPanel({
   chainId,
-  privateKey,
+  getSigningKey,
   from,
   ledgerIndex,
   ledgerAccountIndex,
 }: {
   chainId: ChainId;
-  privateKey: string | null;
+  getSigningKey: SigningKeySource;
   from: string;
   ledgerIndex: number | null;
   ledgerAccountIndex: number;
@@ -597,7 +594,7 @@ function SendPanel({
           ? await ledgerSendNative({ eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId, to: to.trim(), amount })
           : await ledgerSendToken({ eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId, token: tokenList[Number(assetIdx)], to: to.trim(), amount });
       } else {
-        if (!privateKey) throw new Error("No signing key available");
+        const privateKey = getSigningKey();
         tx = assetIdx === "native"
           ? await sendNative({ chainId, privateKey, to: to.trim(), amount })
           : await sendToken({ chainId, privateKey, token: tokenList[Number(assetIdx)], to: to.trim(), amount });
@@ -731,13 +728,13 @@ function parseRecipients(text: string, equalAmount: string): {
 
 function MultiSendPanel({
   chainId,
-  privateKey,
+  getSigningKey,
   from,
   ledgerIndex,
   ledgerAccountIndex,
 }: {
   chainId: ChainId;
-  privateKey: string | null;
+  getSigningKey: SigningKeySource;
   from: string;
   ledgerIndex: number | null;
   ledgerAccountIndex: number;
@@ -863,7 +860,7 @@ function MultiSendPanel({
           to: selectedToken.address, value, data,
         });
       } else {
-        if (!privateKey) throw new Error("No signing key available");
+        const privateKey = getSigningKey();
         setStatus("Signing & broadcasting…");
         tx = await approveDisperseWithKey({
           chainId, privateKey,
@@ -915,7 +912,7 @@ function MultiSendPanel({
             to: disperseAddr, value, data,
           });
         } else {
-          if (!privateKey) throw new Error("No signing key available");
+          const privateKey = getSigningKey();
           setStatus("Signing & broadcasting…");
           tx = await disperseEtherWithKey({ chainId, privateKey, recipients, values });
         }
@@ -930,7 +927,7 @@ function MultiSendPanel({
             to: disperseAddr, value, data,
           });
         } else {
-          if (!privateKey) throw new Error("No signing key available");
+          const privateKey = getSigningKey();
           setStatus("Signing & broadcasting…");
           tx = await disperseTokenWithKey({
             chainId, privateKey,
@@ -1323,7 +1320,7 @@ function ScanPanel({
         ? await ledgerSendNative({ eth, index: row.index, accountIndex: getLedgerAccountIndexFromXpub(secret.value), from: row.address, chainId, to: destination.trim(), amount })
         : await ledgerSendToken({ eth, index: row.index, accountIndex: getLedgerAccountIndexFromXpub(secret.value), from: row.address, chainId, token: asset, to: destination.trim(), amount });
     } else if (secret.kind === "mnemonic") {
-      const pk = derivePrivateKey(secret.value, row.index);
+      const pk = signingKeyForAddress(row.address, row.index)();
       setStatus("Signing & broadcasting…");
       return asset === "native"
         ? await sendNative({ chainId, privateKey: pk, to: destination.trim(), amount })
@@ -1678,7 +1675,7 @@ function FundGasPanel({
         const { data, value } = encodeDisperseEther(recipients, values);
         tx = await ledgerSendRaw({ eth, index: 0, accountIndex: getLedgerAccountIndexFromXpub(secret.value), from: deriveAddressesFromXpub(secret.value, 1)[0].address, chainId, to: disperseAddr, value, data });
       } else if (secret.kind === "mnemonic") {
-        const pk = derivePrivateKey(secret.value, 0);
+        const pk = signingKeyForAddress(sourceAddress, 0)();
         setStatus("Signing & broadcasting…");
         tx = await disperseEtherWithKey({ chainId, privateKey: pk, recipients, values });
       } else {

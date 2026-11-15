@@ -1,3 +1,4 @@
+import { type SigningKeySource } from "@/lib/wallet/signing-key";
 import { useState } from "react";
 import { Wallet as EthWallet, verifyMessage, verifyTypedData, getAddress } from "ethers";
 import { Button } from "@/components/ui/button";
@@ -15,12 +16,12 @@ async function copy(text: string, msg: string) {
 }
 
 export function SignPanel({
-  privateKey,
+  getSigningKey,
   from,
   ledgerIndex,
   ledgerAccountIndex,
 }: {
-  privateKey: string | null;
+  getSigningKey: SigningKeySource;
   from: string;
   ledgerIndex: number | null;
   ledgerAccountIndex: number;
@@ -52,12 +53,10 @@ export function SignPanel({
         const sig = await ledgerSignMessage({ eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, message: payload });
         setSignature(sig);
         setSignedMessage(payload);
-      } else if (privateKey) {
-        const sig = await new EthWallet(privateKey).signMessage(payload);
+      } else {
+        const sig = await new EthWallet(getSigningKey()).signMessage(payload);
         setSignature(sig);
         setSignedMessage(payload);
-      } else {
-        toast.error("No signing key available");
       }
     } catch (e) {
       toast.error(ledgerIndex !== null ? explainLedgerError(e) : (e as Error).message);
@@ -76,18 +75,16 @@ export function SignPanel({
         const { eth } = await connectLedger();
         const sig = await ledgerSignTypedData({ eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, json: typed });
         setSignature(sig);
-      } else if (privateKey) {
+      } else {
         const parsed = JSON.parse(typed);
         const types = { ...(parsed.types ?? {}) } as Record<string, unknown>;
         delete types.EIP712Domain;
-        const sig = await new EthWallet(privateKey).signTypedData(
+        const sig = await new EthWallet(getSigningKey()).signTypedData(
           parsed.domain,
           types as never,
           parsed.message,
         );
         setSignature(sig);
-      } else {
-        toast.error("No signing key available");
       }
     } catch (e) {
       toast.error(ledgerIndex !== null ? explainLedgerError(e) : (e as Error).message);

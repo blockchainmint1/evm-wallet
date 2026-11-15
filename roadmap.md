@@ -22,6 +22,12 @@
 - [x] Identify sweep stablecoins by configured contract and decimals, not custom-token symbols.
 - [x] Fix bulk scans through the browser's protected relay, including Polygon; 69 tests pass and live reads return real balances on all four networks.
 
-Remaining audit work: strict nonce-based script policy needs coordinated hosting-script compatibility, signing-key lifetime needs a separate signing-flow pass, and production error-reporting review remains. These are not claimed complete by v1.11.2. Replacing credentials requires provider-issued replacements; hardware and funded-signing verification require the user's device or authorized funds.
+Remaining audit work: strict nonce-based script policy needs coordinated hosting-script compatibility. Signing-panel derived keys are now obtained per action, but the unlocked recovery phrase/imported key remains in the session store and scan-panel secret props; complete memory isolation is not claimed. Published reporting sends messages/stacks to the same-origin hosted event endpoint; downstream handling remains unverified. Replacing credentials requires provider-issued replacements; hardware and funded-signing verification require the user's device or authorized funds.
+
+## Published follow-up
+- [x] Confirm v1.11.2 is published on the primary domain.
+- [x] Remove cached derived private keys from signing-panel props and reject stale/locked key access.
+- [x] Inspect published reporting scripts and correct privacy details where hosting changes behavior.
+- [x] Test message signing, locked-session access and regression rules; 75 tests pass, save v1.11.3.
 
 Hardware signing and funded on-chain completion cannot be exercised without Bobby's Ledger or an authorized funded test wallet. Browser review checks used a disposable wallet and simulated balances; no funds were sent. Rate limiting is deferred because the platform has no standard primitive.

@@ -1,3 +1,4 @@
+import { type SigningKeySource } from "@/lib/wallet/signing-key";
 import { useEffect, useMemo, useState } from "react";
 import { Contract, Wallet as EthWallet, formatUnits, parseUnits } from "ethers";
 import { ArrowDown, Loader2, RefreshCw } from "lucide-react";
@@ -38,13 +39,13 @@ const ERC20_APPROVE_ABI = [
 
 export function SwapPanel({
   chainId,
-  privateKey,
+  getSigningKey,
   from,
   ledgerIndex,
   ledgerAccountIndex,
 }: {
   chainId: ChainId;
-  privateKey: string | null;
+  getSigningKey: SigningKeySource;
   from: string;
   ledgerIndex: number | null;
   ledgerAccountIndex: number;
@@ -211,29 +212,29 @@ export function SwapPanel({
         toast.success("Broadcast: " + tx.hash.slice(0, 12) + "…");
         showTxSuccess({ hash: tx.hash, chainId, title: "Swap broadcast" });
       } else {
-        if (!privateKey) throw new Error("No signing key available");
-        const wallet = new EthWallet(privateKey, provider);
+        const sendReviewedTransaction = (request: Parameters<typeof sendWalletTransaction>[2]) =>
+          sendWalletTransaction(chainId, new EthWallet(getSigningKey(), provider), request);
 
         if (fromAsset.kind === "erc20") {
-          const c = new Contract(fromAsset.token.address, ERC20_APPROVE_ABI, wallet);
+          const c = new Contract(fromAsset.token.address, ERC20_APPROVE_ABI, provider);
           const current: bigint = await c.allowance(from, freshQuote.estimate.approvalAddress);
           const required = BigInt(freshQuote.estimate.fromAmount);
           if (current < required) {
             if (current > 0n) {
               // USDT-style tokens revert unless allowance is cleared first.
               setStatus("Resetting existing allowance…");
-              const zeroTx = await sendWalletTransaction(chainId, wallet, await c.approve.populateTransaction(freshQuote.estimate.approvalAddress, 0n));
+              const zeroTx = await sendReviewedTransaction( await c.approve.populateTransaction(freshQuote.estimate.approvalAddress, 0n));
               await zeroTx.wait();
             }
             setStatus("Sending approval…");
-            const approveTx = await sendWalletTransaction(chainId, wallet, await c.approve.populateTransaction(freshQuote.estimate.approvalAddress, required));
+            const approveTx = await sendReviewedTransaction( await c.approve.populateTransaction(freshQuote.estimate.approvalAddress, required));
             await approveTx.wait();
           }
 
         }
 
         setStatus("Broadcasting swap…");
-        const tx = await sendWalletTransaction(chainId, wallet, {
+        const tx = await sendReviewedTransaction( {
           to: freshQuote.transactionRequest.to,
           data: freshQuote.transactionRequest.data,
           value,

@@ -10,3 +10,4 @@
 - Bulk multicall scans execute in browser event handlers through the existing protected RPC relay; this removes server-side loopback URLs without exposing provider credentials.
 - Payment QR parsing validates network intent before filling recipient fields, and bridge transaction links must match the configured destination explorer; external data must not silently redirect payment intent.
 - Sweep stablecoin estimates match curated chain contracts and decimals, never a custom token's display symbol; matching names are not evidence of dollar value.
+- Signing-panel props carry on-demand key callbacks containing only session identity and public address/index, never a derived private key or secret closure; obtain software keys per signature and reject stale sessions before signing.

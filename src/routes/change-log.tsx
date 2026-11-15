@@ -12,6 +12,16 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.11.3",
+    date: "2026-11-15",
+    changes: [
+      "Signing panels receive on-demand key access rather than cached derived private keys; the selected public address is checked before software signing",
+      "Locking or unlocking changes the session identity so older reviewed actions cannot regain software signing access",
+      "Swap and bridge software signatures obtain fresh access for each approval or payment rather than keeping a signing wallet through confirmation waits",
+      "Verified v1.11.2 on the published primary domain and disclosed hosted error messages, stack reporting, and observed Cloudflare security cookies",
+    ],
+  },
+  {
     version: "v1.11.2",
     date: "2026-11-15",
     changes: [

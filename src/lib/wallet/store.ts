@@ -8,6 +8,7 @@ export type Secret =
 
 type WalletState = {
   secret: Secret | null;
+  sessionId: number;
   selectedChain: ChainId;
   selectedIndex: number;
   unlock: (secret: Secret) => void;
@@ -18,10 +19,11 @@ type WalletState = {
 
 export const useWalletStore = create<WalletState>((set) => ({
   secret: null,
+  sessionId: 0,
   selectedChain: "ethereum",
   selectedIndex: 0,
-  unlock: (secret) => set({ secret }),
-  lock: () => set({ secret: null, selectedIndex: 0 }),
+  unlock: (secret) => set(s => ({ secret, sessionId: s.sessionId + 1 })),
+  lock: () => set(s => ({ secret: null, selectedIndex: 0, sessionId: s.sessionId + 1 })),
   setChain: (selectedChain) => set({ selectedChain }),
   setIndex: (selectedIndex) => set({ selectedIndex }),
 }));

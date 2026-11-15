@@ -23,7 +23,7 @@ function PrivacyPage() {
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-16">
         <h1 className="font-mono text-3xl font-bold tracking-tight md:text-5xl">Privacy</h1>
         <p className="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-          Last updated: November 14, 2026
+          Last updated: November 15, 2026
         </p>
 
         <section className="mt-10 space-y-6 text-sm leading-relaxed text-muted-foreground">
@@ -83,6 +83,7 @@ function PrivacyPage() {
               90 days and daily summaries for one year. The editor preview is not counted.
               The wallet itself saves encrypted wallet data and custom tokens in browser storage.
               The QR scanner uses your camera with permission; camera frames are decoded locally.</p>
+            <p className="mt-2">Published error reporting can send an error’s message and stack trace to the hosted event service. Those details can include public transaction information if an error contains it. We have not verified downstream storage or all reporting behavior. Hosting protection may also set a Cloudflare security cookie; the analytics script itself is cookie-free.</p>
           </div>
 
           <div>
