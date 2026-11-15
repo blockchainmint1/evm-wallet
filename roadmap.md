@@ -41,3 +41,6 @@ Hardware signing and funded on-chain completion cannot be exercised without Bobb
 - [x] Pair Vault by QR (EVM key only), scan/sweep its addresses, sign sends/sweeps/top-ups by QR
 - [ ] Real Vault phone round trip with a small amount (needs Bobby's device)
 - [ ] Vault THORChain swaps (needs memo `/1/1` alignment and approval support in Vault)
+
+## Live site
+- [x] Alchemy 502 on live: relay used a redirect setting the host rejects (fix needs publish to confirm)

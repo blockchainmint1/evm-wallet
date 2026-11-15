@@ -87,7 +87,8 @@ export async function relayWalletRpc(request: Request, upstream: () => { url: st
   try {
     const body = await readWalletRpcRequest(request);
     const target = upstream();
-    const response = await fetch(target.url, { method: "POST", headers: target.headers, body, signal: AbortSignal.timeout(30000), redirect: "error" });
+    const response = await fetch(target.url, { method: "POST", headers: target.headers, body, signal: AbortSignal.timeout(30000), redirect: "manual" });
+    // "manual" (not "error", which the hosting runtime rejects): any redirect is !ok and refused below.
     if (!response.ok) return Response.json({ error: "RPC provider unavailable" }, { status: 502, headers });
     // Do not forward provider error strings that could contain credential URLs.
     const payload = await response.json();
