@@ -72,7 +72,7 @@ function Home() {
 
         <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {hasWallet ? (
-            <Card className="border-primary p-6 md:col-span-3">
+            <Card className="border-primary p-6 md:col-span-2 lg:col-span-4">
               <form onSubmit={doUnlock} className="flex flex-col gap-4 md:flex-row md:items-end">
                 <div className="flex-1">
                   <Label htmlFor="pw" className="font-mono text-xs uppercase tracking-widest">Unlock existing wallet</Label>
