@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ThorAsset, ThorQuote } from "@/lib/wallet/thorchain";
 
-export type ThorReview = { quote: ThorQuote; fromAsset: ThorAsset; toAsset: ThorAsset; fromNetwork: string; toNetwork: string; nativeSymbol: string };
+export type ThorReview = { quote: ThorQuote; fromAsset: ThorAsset; toAsset: ThorAsset; fromNetwork: string; toNetwork: string; nativeSymbol: string; ledger?: boolean };
 const units = (v: string) => (Number(v) / 1e8).toLocaleString(undefined, { maximumFractionDigits: 8 });
 
 export function useThorReview() {
@@ -28,6 +28,7 @@ export function useThorReview() {
           <div><dt className="text-muted-foreground">THORChain vault (confirmed by two servers)</dt><dd className="break-all font-mono text-xs">{q.inbound}</dd></div>
           {review.fromAsset.kind === "token" && <div><dt className="text-muted-foreground">Approval</dt><dd>Exactly {formatUnits(q.rawIn, review.fromAsset.decimals)} {review.fromAsset.symbol} for the router</dd></div>}
           <div><dt className="text-muted-foreground">Swap instruction</dt><dd className="break-all font-mono text-xs">{q.memo}</dd></div>
+          {review.ledger && <p className="rounded-md border border-destructive/50 p-2 text-xs text-destructive">Your Ledger will likely show this as "blind signing" or raw data and won't display the vault, recipient or swap instruction. Check them here carefully—this screen is your verification.</p>}
           <p className="text-xs text-muted-foreground">Network gas in {review.nativeSymbol} is extra. Token approvals need separate confirmations.</p>
         </dl>}
         <DialogFooter><Button variant="outline" onClick={() => finish(false)}>Cancel</Button><Button onClick={() => finish(true)}>Confirm transaction</Button></DialogFooter>

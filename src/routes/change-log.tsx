@@ -12,6 +12,16 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.12.1",
+    date: "2026-11-15",
+    changes: [
+      "Swap and Bridge prices are now confirmed by a second THORChain server; the lower payout is used",
+      "Quotes valid for more than 20 minutes are refused",
+      "Quotes are refused if THORChain's pause settings can't be checked, including chain-wide halts",
+      "Ledger users see a blind-signing warning on the review screen",
+    ],
+  },
+  {
     version: "v1.12.0",
     date: "2026-11-15",
     changes: [

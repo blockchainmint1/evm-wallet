@@ -126,7 +126,7 @@ export function ThorPanel({ mode, chainId, getSigningKey, from, ledgerIndex, led
     assertQuoteFresh(q);
     setQuote(q);
     setStatus("");
-    const ok = await requestReview({ quote: q, fromAsset, toAsset, fromNetwork: CHAINS[fromChain].name, toNetwork: CHAINS[toAsset.chain].name, nativeSymbol: CHAINS[fromChain].symbol });
+    const ok = await requestReview({ quote: q, fromAsset, toAsset, fromNetwork: CHAINS[fromChain].name, toNetwork: CHAINS[toAsset.chain].name, nativeSymbol: CHAINS[fromChain].symbol, ledger: ledgerIndex !== null });
     return ok ? q : null;
   }
 

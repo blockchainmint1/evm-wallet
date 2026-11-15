@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { ZeroAddress } from "ethers";
+import { assertExpiryWindow, crossCheckPayout } from "./thorchain.server";
 import { THOR_ASSETS, THOR_ROUTERS, assertQuoteFresh, assertQuoteMatches, buildSwapMemo, thorDepositRequest, thorRouter, toThorUnits, validateSwapMemo, type ThorQuote } from "./thorchain";
 
 const expect = (v: unknown) => ({ toBe: (e: unknown) => assert.equal(v, e), toThrow: () => assert.throws(v as () => unknown), not: { toThrow: () => assert.doesNotThrow(v as () => unknown) } });
@@ -71,4 +72,11 @@ describe("THORChain amounts and signing", () => {
     expect(() => assertQuoteMatches(quote({ rawIn: "600000000", amountIn: "60000000000" }), intent)).toThrow();
     expect(() => assertQuoteMatches(quote({ memo: `=:ETH.USDC:${other}:49301000000/1/0` }), intent)).toThrow();
   });
+});
+
+describe("v1.12.1 quote safeguards", () => {
+  test("keeps the lower of two close payouts", () => { assert.equal(crossCheckPayout("1000000", "995000"), "995000"); });
+  test("refuses payouts more than 1% apart", () => { assert.throws(() => crossCheckPayout("1000000", "980000")); });
+  test("refuses a missing second payout", () => { assert.throws(() => crossCheckPayout("1000000", undefined)); });
+  test("refuses expiry beyond 20 minutes", () => { const now = 1_000_000_000_000; assert.throws(() => assertExpiryWindow(now / 1000 + 21 * 60, now)); assert.doesNotThrow(() => assertExpiryWindow(now / 1000 + 15 * 60, now)); });
 });
