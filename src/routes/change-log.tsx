@@ -12,6 +12,14 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.13.3",
+    date: "2026-11-16",
+    changes: [
+      "Rejecting a payment on your Ledger (or unplugging it mid-signing) frees its payment number, so your next Ledger send is not left stuck",
+      "The Vault pairing page reminds you to compare the fingerprint in the wallet badge with the one on your Vault phone",
+    ],
+  },
+  {
     version: "v1.13.2",
     date: "2026-11-16",
     changes: [

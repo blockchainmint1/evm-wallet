@@ -555,7 +555,7 @@ export async function ledgerSendToken(opts: {
   return signAndBroadcast(opts.eth, path, tx, provider, from);
 }
 
-async function signAndBroadcast(
+export async function signAndBroadcast(
   eth: EthType,
   path: string,
   tx: Transaction,
@@ -576,7 +576,15 @@ async function signAndBroadcast(
   } catch {
     // Ignore — device will require blind signing
   }
-  const sig = await eth.signTransaction(path, unsignedHex, resolution);
+  let sig: Awaited<ReturnType<EthType["signTransaction"]>>;
+  try {
+    sig = await eth.signTransaction(path, unsignedHex, resolution);
+  } catch (error) {
+    // Declined on the device, cable pulled or wrong app: nothing was signed,
+    // so the reserved nonce goes back for the next send.
+    releaseNonce(Number(tx.chainId ?? 0), from, tx.nonce ?? 0);
+    throw error;
+  }
   const vNum = parseInt(sig.v, 16);
   const isLegacy = tx.type === null || tx.type === 0;
   if (isLegacy) {

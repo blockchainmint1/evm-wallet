@@ -63,6 +63,9 @@ function VaultPage() {
           {error && <p className="font-mono text-xs text-destructive">{error}</p>}
         </Card>
         <p className="mt-6 text-xs text-muted-foreground">
+          After pairing, check that the fingerprint in the badge at the top of the wallet matches the one shown on your Vault phone. If it doesn't, lock and pair again.
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">
           The Vault shares account m/44'/60'/0' only. Addresses under other accounts (like Ledger Live's account 4) can't be seen from this key.
         </p>
       </main>
