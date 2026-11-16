@@ -47,3 +47,15 @@ Hardware signing and funded on-chain completion cannot be exercised without Bobb
 
 ## Live site
 - [x] Alchemy 502 on live: relay used a redirect setting the host rejects (fix needs publish to confirm)
+
+## Vault audit fixes (v1.13.2)
+- [x] Cancel a waiting Vault payment when the session ends; never resurrect it after re-pairing (V1)
+- [x] Release the reserved payment number when a broadcast fails or a request is cancelled (V2)
+- [x] Supply chain fee fields centrally so swap/bridge cannot sign below the fee floor (V3)
+- [x] Refuse a second waiting payment instead of dropping the first (V4)
+- [x] Warn that approving on the Vault is final, before and after approval (V6)
+- [x] Show token amounts readably with the raw value underneath (V7)
+- [x] Re-check sweep amounts against live fees and report the most that fits (V8)
+- [x] 95 tests pass, typecheck clean, browser-verified pairing, signing dialog, lock cleanup and fee guard
+- [ ] Pairing fingerprint confirmation (V5) — Bobby declined this change
+- [ ] Real Vault phone round trip with a small amount (needs Bobby's device)

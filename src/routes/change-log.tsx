@@ -12,6 +12,19 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.13.2",
+    date: "2026-11-16",
+    changes: [
+      "A waiting Vault payment is cancelled the moment the wallet locks, auto-locks or pairs a different Vault, so an old QR can never move funds from a session that is gone",
+      "A payment that never reaches the network gives its payment number back immediately, so the next send from that address is not left waiting",
+      "Swap and Bridge payments now supply their own network fees and refuse to sign below the chain's floor",
+      "Starting a second Vault payment while one is already waiting tells you instead of making the first one disappear",
+      "The Vault signing dialog warns that approving on the phone is final, and repeats it if you cancel after approving",
+      "Token payments show a readable amount like 1.0 USDC, with the exact raw number underneath for comparison",
+      "Sweeping all coins re-checks the amount against the fees you are about to pay and tells you the most that fits",
+    ],
+  },
+  {
     version: "v1.13.1",
     date: "2026-11-15",
     changes: [
