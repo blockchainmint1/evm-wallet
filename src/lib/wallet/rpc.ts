@@ -99,20 +99,32 @@ export async function sendToken(opts: {
   return sendWalletTransaction(opts.chainId, wallet, { ...tx, ...fee });
 }
 
-/** Populate and sign once. Release a reservation only before broadcasting. */
+/**
+ * Populate and sign once. Fee floors from fees.ts are applied here when the
+ * caller didn't supply them, so no path can skip them. A reservation is
+ * released whenever the transaction fails to reach the network.
+ */
 export async function sendWalletTransaction(chainId: ChainId, wallet: Wallet, request: import("ethers").TransactionRequest) {
   const provider = getProvider(chainId);
   const numericChain = CHAINS[chainId].chainId;
+  const hasFees = request.gasPrice != null || request.maxFeePerGas != null;
+  const fee = hasFees ? {} : await getFeeFields(chainId, provider);
   const nonce = await reserveNonce(provider, numericChain, wallet.address);
   let signed: string;
   try {
-    const populated = await wallet.populateTransaction({ ...request, nonce, chainId: numericChain });
+    const populated = await wallet.populateTransaction({ ...request, ...fee, nonce, chainId: numericChain });
     signed = await wallet.signTransaction(populated);
   } catch (error) {
     releaseNonce(numericChain, wallet.address, nonce);
     throw error;
   }
-  return broadcastSignedTransaction(provider, signed);
+  try {
+    return await broadcastSignedTransaction(provider, signed);
+  } catch (error) {
+    // Nothing is on-chain, so the reserved nonce can be reused by the next send.
+    releaseNonce(numericChain, wallet.address, nonce);
+    throw error;
+  }
 }
 
 

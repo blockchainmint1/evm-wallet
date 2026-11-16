@@ -1337,7 +1337,7 @@ function ScanPanel({
       setStatus("Waiting for HME Vault signature…");
       const pairing = decodeVaultSecret(secret.value);
       return asset === "native"
-        ? await vaultSend({ pairing, index: row.index, from: row.address, chainId, to: destination.trim(), native: amount, summary: operation })
+        ? await vaultSend({ pairing, index: row.index, from: row.address, chainId, to: destination.trim(), native: amount, summary: operation, nativeMax: true })
         : await vaultSend({ pairing, index: row.index, from: row.address, chainId, to: destination.trim(), token: { info: asset, amount }, summary: operation });
     }
     if (secret.kind === "ledger") {

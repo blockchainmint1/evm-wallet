@@ -193,7 +193,7 @@ import type { ChainId, TokenInfo } from "./chains";
 import { CHAINS } from "./chains";
 import { getProvider } from "./rpc";
 import { getFeeFields } from "./fees";
-import { reserveNonce } from "./nonce";
+import { releaseNonce, reserveNonce } from "./nonce";
 import { broadcastSignedTransaction } from "./broadcast";
 import { assertLedgerAddress, ledgerAddressPath } from "./ledger-path";
 
@@ -441,22 +441,28 @@ async function buildTx(opts: {
   value: bigint;
   data: string;
 }): Promise<Transaction> {
-  const [nonce, fee, gasLimit] = await Promise.all([
-    reserveNonce(opts.provider, opts.chainId, opts.from),
-    getFeeFields(opts.chainKey, opts.provider),
-    opts.provider.estimateGas({ from: opts.from, to: opts.to, value: opts.value, data: opts.data }),
-  ]);
+  const nonce = await reserveNonce(opts.provider, opts.chainId, opts.from);
+  try {
+    const [fee, gasLimit] = await Promise.all([
+      getFeeFields(opts.chainKey, opts.provider),
+      opts.provider.estimateGas({ from: opts.from, to: opts.to, value: opts.value, data: opts.data }),
+    ]);
 
-  const tx = Transaction.from({
-    to: opts.to,
-    value: opts.value,
-    data: opts.data,
-    chainId: opts.chainId,
-    nonce,
-    gasLimit,
-    ...fee,
-  });
-  return tx;
+    const tx = Transaction.from({
+      to: opts.to,
+      value: opts.value,
+      data: opts.data,
+      chainId: opts.chainId,
+      nonce,
+      gasLimit,
+      ...fee,
+    });
+    return tx;
+  } catch (error) {
+    // The transaction was never signed, so the reservation is free again.
+    releaseNonce(opts.chainId, opts.from, nonce);
+    throw error;
+  }
 }
 
 
@@ -483,7 +489,7 @@ export async function ledgerSendNative(opts: {
     value: parseUnits(opts.amount, 18),
     data: "0x",
   });
-  return signAndBroadcast(opts.eth, path, tx, provider);
+  return signAndBroadcast(opts.eth, path, tx, provider, from);
 }
 
 
@@ -513,7 +519,7 @@ export async function ledgerSendRaw(opts: {
     value: opts.value,
     data: opts.data,
   });
-  return signAndBroadcast(opts.eth, path, tx, provider);
+  return signAndBroadcast(opts.eth, path, tx, provider, from);
 }
 
 
@@ -546,7 +552,7 @@ export async function ledgerSendToken(opts: {
     value: 0n,
     data,
   });
-  return signAndBroadcast(opts.eth, path, tx, provider);
+  return signAndBroadcast(opts.eth, path, tx, provider, from);
 }
 
 async function signAndBroadcast(
@@ -554,6 +560,7 @@ async function signAndBroadcast(
   path: string,
   tx: Transaction,
   provider: JsonRpcProvider | FallbackProvider,
+  from: string,
 ) {
   const unsignedHex = tx.unsignedSerialized.slice(2); // strip 0x for Ledger
   let resolution = null;
@@ -597,7 +604,13 @@ async function signAndBroadcast(
   const raw = tx.serialized;
   // Ensure raw is hex-encoded (some ethers versions return non-prefixed)
   const broadcastTx = raw.startsWith("0x") ? raw : hexlify(raw);
-  return broadcastSignedTransaction(provider, broadcastTx);
+  try {
+    return await broadcastSignedTransaction(provider, broadcastTx);
+  } catch (error) {
+    // Nothing is on-chain, so the reserved nonce can be reused by the next send.
+    releaseNonce(Number(tx.chainId ?? 0), from, tx.nonce ?? 0);
+    throw error;
+  }
 }
 
 /** Sign a personal (EIP-191) message with a derived Ledger address. */

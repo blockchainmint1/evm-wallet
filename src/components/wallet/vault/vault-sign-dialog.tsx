@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatUnits } from "ethers";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,11 +14,22 @@ export function VaultSignDialog() {
   const [step, setStep] = useState<"show" | "scan">("show");
   const [pasted, setPasted] = useState("");
   const [error, setError] = useState("");
+  /** Once the request has been shown, the Vault may already hold a signature. */
+  const [mayBeSigned, setMayBeSigned] = useState(false);
   useEffect(() => {
     setStep("show");
     setPasted("");
     setError("");
+    setMayBeSigned(false);
   }, [req]);
+  // Closing this dialog (lock, auto-lock, navigation, tab unmount) cancels the
+  // waiting request, so its nonce is released instead of lingering for a
+  // later session to complete.
+  const reqRef = useRef(req);
+  reqRef.current = req;
+  useEffect(() => () => {
+    reqRef.current?.reject(new Error("Vault signing window closed. The waiting payment was cancelled and nothing was sent."));
+  }, []);
   if (!req) return null;
   const i = req.intent;
   const fee = BigInt(i.gas) * BigInt(i.maxFeePerGas ?? i.gasPrice ?? "0");
@@ -25,7 +37,13 @@ export function VaultSignDialog() {
     try { verifyVaultSigned(hex, i); setError(""); setStep("show"); setPasted(""); req.resolve(hex.trim()); }
     catch (e) { setError((e as Error).message); }
   };
-  const cancel = () => { setStep("show"); setPasted(""); setError(""); req.reject(new Error("Vault signing cancelled. Nothing was sent.")); };
+  const cancel = () => {
+    if (mayBeSigned) toast.warning("If you already approved on the Vault, that signed payment is still valid and can be broadcast by anyone holding the code.", { duration: 12000 });
+    setStep("show");
+    setPasted("");
+    setError("");
+    req.reject(new Error("Vault signing cancelled. Nothing was sent from here."));
+  };
   return (
     <Dialog open onOpenChange={(o) => { if (!o) cancel(); }}>
       <DialogContent className="max-h-[95vh] max-w-md overflow-y-auto">
@@ -40,14 +58,22 @@ export function VaultSignDialog() {
         <div className="space-y-1 rounded border border-border p-3 font-mono text-[11px] text-muted-foreground break-all">
           <div>From: {i.from} ({i.path})</div>
           <div>To: {i.to}</div>
-          {i.kind === "erc20-transfer" ? <div>Token contract: {i.token} · raw amount {i.amount}</div> : <div>Amount: {formatUnits(i.value!, 18)} (native)</div>}
+          {i.kind === "erc20-transfer" ? (
+            <>
+              {req.tokenDisplay && <div>Amount: {formatUnits(i.amount!, req.tokenDisplay.decimals)} {req.tokenDisplay.symbol}</div>}
+              <div>Token contract: {i.token} · raw amount {i.amount}</div>
+            </>
+          ) : <div>Amount: {formatUnits(i.value!, 18)} (native)</div>}
           <div>Network ID {i.chainId} · nonce {i.nonce} · max fee {formatUnits(fee, 18)} native</div>
         </div>
         {step === "show" ? (
           <>
             <p className="text-sm">1. On the Vault phone open <b>Sign</b> and scan this code. Check the same details on the Vault screen, then approve.</p>
+            <p className="rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              Approving on the Vault is final. Once you approve, the signed payment can't be called back — scan the signed code back here to send it.
+            </p>
             <VaultAnimatedQr text={JSON.stringify(i)} />
-            <Button className="w-full font-mono" onClick={() => setStep("scan")}>2. Scan the signed code from Vault →</Button>
+            <Button className="w-full font-mono" onClick={() => { setMayBeSigned(true); setStep("scan"); }}>2. Scan the signed code from Vault →</Button>
           </>
         ) : (
           <>
