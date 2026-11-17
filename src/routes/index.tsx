@@ -16,10 +16,10 @@ export const Route = createFileRoute("/")({
     links: [{ rel: "canonical", href: "https://evm.honest.money/" }],
     meta: [
       { title: "EVM Wallet — Honest Money Ecosystem" },
-      { name: "description", content: "Self-custody browser wallet for Ethereum, BSC, and Base. Reveal your xpub, derive addresses, view balances, send tokens." },
+      { name: "description", content: "Self-custody browser wallet for Ethereum, BSC, Base, and Zero Chill. Reveal your xpub, derive addresses, view balances, send tokens." },
       { property: "og:title", content: "EVM Wallet — Honest Money Ecosystem" },
       { property: "og:url", content: "https://evm.honest.money/" },
-      { property: "og:description", content: "Self-custody browser wallet for Ethereum, BSC, and Base." },
+      { property: "og:description", content: "Self-custody browser wallet for Ethereum, BSC, Base, and Zero Chill." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -69,7 +69,7 @@ function Home() {
           A self-custody wallet that lives in your browser.
         </h1>
         <p className="mt-6 max-w-2xl text-muted-foreground">
-          BIP39 seed, BIP44 derivation (m/44'/60'/0'), reveal your account xpub, derive addresses, send native and ERC-20 tokens on Ethereum, BSC, and Base. Encrypted with your password. Keys never leave this device.
+          BIP39 seed, BIP44 derivation (m/44'/60'/0'), reveal your account xpub, derive addresses, send native and ERC-20 tokens on Ethereum, BSC, Base, and Zero Chill. Encrypted with your password. Keys never leave this device.
         </p>
 
         <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">

@@ -66,3 +66,8 @@ Hardware signing and funded on-chain completion cannot be exercised without Bobb
 - [x] 95 tests pass, typecheck clean, browser-verified pairing, signing dialog, lock cleanup and fee guard
 - [ ] Pairing fingerprint confirmation (V5) — Bobby declined this change
 - [ ] Real Vault phone round trip with a small amount (needs Bobby's device)
+
+## Home page identity
+- [x] Home page tab and share titles say EVM Wallet, not Vault
+- [x] Home page description and intro line list Zero Chill alongside Ethereum, BSC and Base
+- [ ] Publish so evm.honest.money serves the new titles (awaits audit and phone test)
