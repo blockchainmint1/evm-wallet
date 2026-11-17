@@ -12,11 +12,13 @@ import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/balances")({
   head: () => ({
+    links: [{ rel: "canonical", href: "https://evm.honest.money/balances" }],
     meta: [
       { title: "Bulk EVM Balance Scanner" },
       { name: "description", content: "Scan thousands of EVM addresses for native and stablecoin balances on Ethereum, BSC, Base, and Polygon." },
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Bulk EVM Balance Scanner — EVM Wallet" },
+      { property: "og:url", content: "https://evm.honest.money/balances" },
       { property: "og:description", content: "Check native and stablecoin balances across a list of EVM addresses." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -10,11 +10,13 @@ import { Progress } from "@/components/ui/progress";
 
 export const Route = createFileRoute("/blacklist-check")({
   head: () => ({
+    links: [{ rel: "canonical", href: "https://evm.honest.money/blacklist-check" }],
     meta: [
       { title: "USDC Blocklist Checker" },
       { name: "description", content: "Check whether EVM addresses are on the USDC (Circle) blocklist before sending." },
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "USDC Blocklist Checker — EVM Wallet" },
+      { property: "og:url", content: "https://evm.honest.money/blacklist-check" },
       { property: "og:description", content: "Check EVM addresses against supported USDC blocklists before sending." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

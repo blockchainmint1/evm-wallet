@@ -13,10 +13,12 @@ import { useWalletStore } from "@/lib/wallet/store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
+    links: [{ rel: "canonical", href: "https://evm.honest.money/" }],
     meta: [
       { title: "Vault — Multi-chain EVM Wallet" },
       { name: "description", content: "Self-custody browser wallet for Ethereum, BSC, and Base. Reveal your xpub, derive addresses, view balances, send tokens." },
       { property: "og:title", content: "Vault — Multi-chain EVM Wallet" },
+      { property: "og:url", content: "https://evm.honest.money/" },
       { property: "og:description", content: "Self-custody browser wallet for Ethereum, BSC, and Base." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -97,7 +99,7 @@ function Home() {
           <Link to="/onboarding/create">
             <Card className="h-full cursor-pointer p-6 transition-colors hover:border-primary">
               <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">01</div>
-              <div className="mt-3 text-xl font-semibold">Create new wallet</div>
+              <h2 className="mt-3 text-xl font-semibold">Create new wallet</h2>
               <p className="mt-2 text-sm text-muted-foreground">Generate a fresh 12-word seed in your browser. You'll back it up.</p>
             </Card>
           </Link>
@@ -105,7 +107,7 @@ function Home() {
           <Link to="/onboarding/import">
             <Card className="h-full cursor-pointer p-6 transition-colors hover:border-primary">
               <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">02</div>
-              <div className="mt-3 text-xl font-semibold">Import seed or key</div>
+              <h2 className="mt-3 text-xl font-semibold">Import seed or key</h2>
               <p className="mt-2 text-sm text-muted-foreground">Restore from a BIP39 mnemonic or a raw Ethereum private key.</p>
             </Card>
           </Link>
@@ -113,7 +115,7 @@ function Home() {
           <Link to="/ledger">
             <Card className="h-full cursor-pointer border-primary/40 p-6 transition-colors hover:border-primary">
               <div className="font-mono text-xs uppercase tracking-widest text-primary">03</div>
-              <div className="mt-3 text-xl font-semibold">Connect Ledger</div>
+              <h2 className="mt-3 text-xl font-semibold">Connect Ledger</h2>
               <p className="mt-2 text-sm text-muted-foreground">Read xpub and sign on-device via WebHID. Your seed never leaves the hardware.</p>
             </Card>
           </Link>
@@ -121,7 +123,7 @@ function Home() {
           <Link to="/vault">
             <Card className="h-full cursor-pointer p-6 transition-colors hover:border-primary">
               <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">04</div>
-              <div className="mt-3 text-xl font-semibold">Pair HME Vault</div>
+              <h2 className="mt-3 text-xl font-semibold">Pair HME Vault</h2>
               <p className="mt-2 text-sm text-muted-foreground">Scan your offline Vault's pairing QR, then sign payments on the Vault phone by QR.</p>
             </Card>
           </Link>

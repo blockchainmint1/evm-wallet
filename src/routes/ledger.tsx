@@ -21,10 +21,12 @@ import { useWalletStore } from "@/lib/wallet/store";
 
 export const Route = createFileRoute("/ledger")({
   head: () => ({
+    links: [{ rel: "canonical", href: "https://evm.honest.money/ledger" }],
     meta: [
       { title: "Connect Ledger — EVM Wallet" },
       { name: "description", content: "Connect a Ledger hardware wallet via USB (WebHID) or Bluetooth. Reveal your ETH account xpub and sign transactions on-device." },
       { property: "og:title", content: "Connect Ledger — EVM Wallet" },
+      { property: "og:url", content: "https://evm.honest.money/ledger" },
       { property: "og:description", content: "Connect your Ledger and sign EVM transactions on the hardware device." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -11,10 +11,12 @@ import { useWalletStore } from "@/lib/wallet/store";
 
 export const Route = createFileRoute("/vault")({
   head: () => ({
+    links: [{ rel: "canonical", href: "https://evm.honest.money/vault" }],
     meta: [
       { title: "Pair HME Vault — Honest Money EVM Wallet" },
       { name: "description", content: "Pair an offline HME Vault by QR, watch its Ethereum addresses and sign payments on the Vault phone." },
       { property: "og:title", content: "Pair HME Vault — Honest Money EVM Wallet" },
+      { property: "og:url", content: "https://evm.honest.money/vault" },
       { property: "og:description", content: "Watch HME Vault addresses here and sign payments offline on the Vault phone." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

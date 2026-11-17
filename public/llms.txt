@@ -1,0 +1,18 @@
+# Honest Money EVM Wallet
+
+> Self-custody browser wallet for Ethereum, BNB Smart Chain, Base and Zero Chill, part of the Honest Money Ecosystem (https://honest.money). Keys stay on your device.
+
+Supports recovery-phrase wallets, Ledger hardware signing, offline HME Vault pairing by QR, address scanning and sweeping, and THORChain swaps.
+
+## Pages
+
+- [Home](https://evm.honest.money/): Create, import or unlock a wallet.
+- [Connect Ledger](https://evm.honest.money/ledger): Use a Ledger hardware wallet.
+- [Pair HME Vault](https://evm.honest.money/vault): Pair an offline HME Vault phone.
+- [Balance scanner](https://evm.honest.money/balances): Scan many addresses for balances.
+- [USDC blocklist checker](https://evm.honest.money/blacklist-check): Check addresses before sending.
+- [API](https://evm.honest.money/api): How the wallet connects to networks.
+- [Changelog](https://evm.honest.money/change-log): Release history.
+- [Manifesto](https://evm.honest.money/manifesto): Our principles.
+- [Terms](https://evm.honest.money/terms): Terms of use.
+- [Privacy](https://evm.honest.money/privacy): Privacy policy.

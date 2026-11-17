@@ -4,10 +4,12 @@ import { SiteHeader } from "@/components/site-header";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
+    links: [{ rel: "canonical", href: "https://evm.honest.money/privacy" }],
     meta: [
       { title: "Privacy — EVM Wallet" },
       { name: "description", content: "How EVM Wallet protects local keys and uses hosted RPC connections, THORChain, and visitor analytics." },
       { property: "og:title", content: "Privacy — EVM Wallet" },
+      { property: "og:url", content: "https://evm.honest.money/privacy" },
       { property: "og:description", content: "Local key storage, hosted network connections, swap services, and visitor analytics." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

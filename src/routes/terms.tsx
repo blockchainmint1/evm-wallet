@@ -3,10 +3,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
+    links: [{ rel: "canonical", href: "https://evm.honest.money/terms" }],
     meta: [
       { title: "Terms — EVM Wallet" },
       { name: "description", content: "Terms of use for EVM Wallet. Experimental self-custody software, provided as-is." },
       { property: "og:title", content: "Terms — EVM Wallet" },
+      { property: "og:url", content: "https://evm.honest.money/terms" },
       { property: "og:description", content: "Experimental self-custody software, provided as-is." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

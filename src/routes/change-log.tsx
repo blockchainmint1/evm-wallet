@@ -451,11 +451,13 @@ const ENTRIES: ChangelogEntry[] = [
 
 export const Route = createFileRoute("/change-log")({
   head: () => ({
+    links: [{ rel: "canonical", href: "https://evm.honest.money/change-log" }],
     meta: [
       { title: "Changelog — EVM Wallet" },
-      { name: "description", content: "Version history and updates for the EVM Wallet." },
+      { name: "description", content: "Version history, security fixes and new features for the Honest Money EVM Wallet, release by release." },
       { property: "og:title", content: "Changelog — EVM Wallet" },
-      { property: "og:description", content: "Version history and updates for the EVM Wallet." },
+      { property: "og:url", content: "https://evm.honest.money/change-log" },
+      { property: "og:description", content: "Version history, security fixes and new features for the Honest Money EVM Wallet, release by release." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

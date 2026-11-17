@@ -16,10 +16,11 @@ import { PasswordFeedback } from "@/components/wallet/password-feedback";
 
 
 export const Route = createFileRoute("/onboarding/import")({
-  head: () => ({ meta: [
+  head: () => ({ links: [{ rel: "canonical", href: "https://evm.honest.money/onboarding/import" }], meta: [
     { title: "Import wallet — EVM Wallet" },
     { name: "description", content: "Restore an EVM Wallet using a recovery phrase or private key encrypted on your device." },
     { property: "og:title", content: "Import wallet — EVM Wallet" },
+    { property: "og:url", content: "https://evm.honest.money/onboarding/import" },
     { property: "og:description", content: "Restore your self-custody EVM wallet on this device." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

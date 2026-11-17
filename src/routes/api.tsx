@@ -4,10 +4,12 @@ import { CHAIN_LIST } from "@/lib/wallet/chains";
 
 export const Route = createFileRoute("/api")({
   head: () => ({
+    links: [{ rel: "canonical", href: "https://evm.honest.money/api" }],
     meta: [
       { title: "API — EVM Wallet" },
       { name: "description", content: "How EVM Wallet uses restricted hosted RPC relays and THORChain while keeping signing keys on your device." },
       { property: "og:title", content: "API — EVM Wallet" },
+      { property: "og:url", content: "https://evm.honest.money/api" },
       { property: "og:description", content: "Hosted blockchain connections and quote services; local wallet signing." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

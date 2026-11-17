@@ -71,10 +71,11 @@ import { buildSweepPlan, recoveryGasCost, sweepFundingShortfall, vaultFundingReq
 
 
 export const Route = createFileRoute("/wallet")({
-  head: () => ({ meta: [
+  head: () => ({ links: [{ rel: "canonical", href: "https://evm.honest.money/wallet" }], meta: [
     { title: "Wallet — Honest Money EVM Wallet" },
     { name: "description", content: "Manage EVM balances, send tokens, and sign with your selected Ledger account." },
     { property: "og:title", content: "Wallet — Honest Money EVM Wallet" },
+    { property: "og:url", content: "https://evm.honest.money/wallet" },
     { property: "og:description", content: "Manage EVM balances, send tokens, and sign with your selected Ledger account." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
@@ -176,6 +177,7 @@ function UnlockedWalletPage() {
       </div>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+        <h1 className="sr-only">Wallet dashboard</h1>
         <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
           {/* Address list sidebar */}
           <Card className="h-fit p-4">
