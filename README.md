@@ -1,22 +1,45 @@
-# EVM Wallet
+# EVM Wallet — Honest Money Ecosystem
 
-Any chance you can build me an ethereum web wallet that can reveal my xpub ETH address?
+**A self-custody Ethereum wallet with hardware signing, offline Vault pairing, and cross-chain swaps — part of the [Honest Money Ecosystem](https://honest.money).**
 
-This project was built with [Lovable](https://lovable.dev).
+**Live app:** https://evm.honest.money · **Preview:** https://evm-wallet.lovable.app
 
-**Live app**: https://evm-wallet.lovable.app
+---
 
-## Build with Lovable
+## What is HME?
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/44dd13d0-3b6e-44e3-91bd-dbbae134e0f3).
+The **Honest Money Ecosystem** is the umbrella for a family of networks, coins, tools, apps, and services built around one idea: *honest money, honest tools.* Your keys stay in your hands — no servers holding your seed, no log-ins, no permission required.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+HME spans:
+
+- **TEXITcoin (TXC)** — a blockchain with the **Omni layer 2**. Learn how to build on it at [texitcoin.org/build](https://texitcoin.org/build).
+- **Zero Chill Units (ZCU)** — the Zero Chill network. Learn more at [zerochill.com/build](https://zerochill.com/build).
+- **ISK** — like TXC, with its own derivation path.
+- **Tools & apps** — including this wallet, the offline **HME Vault** signer, and more services across the ecosystem.
+
+## What this wallet does
+
+- **Self-custody, always.** Keys are generated on your device, encrypted with a password you choose, and never sent anywhere.
+- **Hardware signing.** Full Ledger support over USB and Bluetooth, with on-device confirmation for every payment.
+- **HME Vault pairing.** Pair an offline phone running the HME Vault app by QR code, scan its addresses for hidden funds, and sign sends, sweeps, and bulk gas top-ups entirely over animated QR codes — the Vault phone never touches the internet.
+- **Scan & Sweep.** Derivation-path scanning finds forgotten balances across your accounts, then sweeps them — tokens first, coins after — with smart gas top-ups, including one-signature bulk funding via the pinned Disperse contract.
+- **Swaps & bridges.** Native cross-chain swaps and bridges over THORChain on Ethereum, Base, and BNB Smart Chain, with pinned routers, two-server vault confirmation, and review-before-sign on every quote.
+- **Four networks.** Ethereum, Base, BNB Smart Chain, and Zero Chill (ZCU).
+
+## Safety first
+
+This is a live, in-production wallet that moves real money, and it's engineered accordingly:
+
+- Payments sign **once** — uncertain broadcasts are recovered by the original signed hash, never retried with a bumped nonce.
+- Approvals are limited to the **exact batch amount** — no unlimited token approvals.
+- RPC relays are bounded, validated, and same-origin; administrative methods are rejected.
+- Swap calldata is validated against pinned routers, and every quote is re-reviewed before signing.
+- The wallet auto-locks after five idle minutes, two hidden minutes, or on page exit.
+- Independent security audits are part of the release process; audit packets ship alongside each major version.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Built with [Lovable](https://lovable.dev) on TanStack Start (React 19, Vite, Tailwind CSS v4).
 
 ```sh
 git clone <this-repository-url>
@@ -24,3 +47,16 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+Run the safety test suite with:
+
+```sh
+bun test
+```
+
+## Links
+
+- [honest.money](https://honest.money) — the ecosystem
+- [texitcoin.org/build](https://texitcoin.org/build) — build on TEXITcoin & Omni
+- [zerochill.com/build](https://zerochill.com/build) — build on Zero Chill
+- [Manifesto](https://evm.honest.money/manifesto) · [Terms](https://evm.honest.money/terms) · [Privacy](https://evm.honest.money/privacy)
