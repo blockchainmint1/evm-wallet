@@ -1,5 +1,10 @@
 # Focused wallet safety release
 
+## Vault bulk top-ups
+- [x] Connect capability-gated native Disperse top-ups, preserving legacy and unsupported-chain transfers.
+- [x] Test matching signed replies, limits, cancellation and browser flow; provide auditor handoff.
+- [ ] Independent contract review and funded phone round trip (requires auditor and updated Vault APK).
+
 - [x] Prevent automatic duplicate-payment retries and test broadcast uncertainty.
 - [x] Restrict both RPC relays to bounded, validated wallet requests without wildcard cross-site access.
 - [x] Validate swap/bridge instructions and review the exact refreshed offer before signing.

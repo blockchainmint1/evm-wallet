@@ -1,19 +1,22 @@
 /**
  * HME Vault "hm-evm-tx" v1 intents and signed-transaction verification.
- * Vault signs only native and ERC-20 transfers. Before broadcasting, the
+ * Vault signs native/ERC-20 transfers and capability-gated native bulk top-ups. Before broadcasting, the
  * signed bytes must match the unsigned request field for field and recover
  * to the paired sender, so a wrong or swapped QR can never be broadcast.
  */
 import { Interface, Transaction, getAddress } from "ethers";
 
 const erc20 = new Interface(["function transfer(address to, uint256 value) returns (bool)"]);
+const disperse = new Interface(["function disperseEther(address[] recipients, uint256[] values) payable"]);
+export const VAULT_DISPERSE_ADDRESS = "0xD152f549545093347A162Dce210e7293f1452150";
 
 export type VaultFees = { type: 2; maxFeePerGas: bigint; maxPriorityFeePerGas: bigint } | { type: 0; gasPrice: bigint };
 
 export type VaultIntent = {
-  format: "hm-evm-tx"; v: 1; kind: "native-transfer" | "erc20-transfer";
+  format: "hm-evm-tx"; v: 1; kind: "native-transfer" | "erc20-transfer" | "native-disperse";
   fp: string; path: string; chainId: number; from: string; to: string;
   value?: string; token?: string; amount?: string;
+  recipients?: string[]; values?: string[];
   nonce: number; gas: string; type: "eip1559" | "legacy";
   maxFeePerGas?: string; maxPriorityFeePerGas?: string; gasPrice?: string;
 };
@@ -43,9 +46,50 @@ export function buildVaultIntent(a: {
 
 /** The exact on-chain call the intent describes. */
 export function intentCall(i: VaultIntent) {
-  return i.kind === "erc20-transfer"
-    ? { to: i.token!, value: 0n, data: erc20.encodeFunctionData("transfer", [i.to, BigInt(i.amount!)]) }
-    : { to: i.to, value: BigInt(i.value!), data: "0x" };
+  if (i.kind === "native-disperse") {
+    validateVaultBulkIntent(i);
+    return { to: i.to, value: BigInt(i.value ?? "0"), data: disperse.encodeFunctionData("disperseEther", [i.recipients, i.values]) };
+  }
+  if (i.kind === "erc20-transfer") {
+    if (!i.token || !i.amount) throw new Error("Incomplete token intent.");
+    return { to: i.token, value: 0n, data: erc20.encodeFunctionData("transfer", [i.to, BigInt(i.amount)]) };
+  }
+  if (!i.value) throw new Error("Incomplete native intent.");
+  return { to: i.to, value: BigInt(i.value), data: "0x" };
+}
+
+export function validateVaultBulkIntent(i: VaultIntent) {
+  const allowed = new Set(["format", "v", "kind", "fp", "path", "chainId", "from", "to", "nonce", "gas", "type", "gasPrice", "maxFeePerGas", "maxPriorityFeePerGas", "recipients", "values", "value"]);
+  if (Object.keys(i).some((key) => !allowed.has(key))) throw new Error("Unexpected bulk intent field.");
+  if (i.type === "legacy") {
+    if (!i.gasPrice || BigInt(i.gasPrice) <= 0n || i.maxFeePerGas !== undefined || i.maxPriorityFeePerGas !== undefined) throw new Error("Invalid bulk legacy fees.");
+  } else if (!i.maxFeePerGas || i.maxPriorityFeePerGas === undefined || i.gasPrice !== undefined || BigInt(i.maxFeePerGas) <= 0n || BigInt(i.maxPriorityFeePerGas) > BigInt(i.maxFeePerGas)) throw new Error("Invalid bulk EIP-1559 fees.");
+  if (i.kind !== "native-disperse" || ![1, 56, 8453].includes(i.chainId) || getAddress(i.to) !== VAULT_DISPERSE_ADDRESS) throw new Error("Unsupported Vault bulk contract or network.");
+  const { recipients, values } = i;
+  if (!recipients || !values || recipients.length < 1 || recipients.length > 50 || recipients.length !== values.length) throw new Error("Bulk payments require 1–50 matching recipients and amounts.");
+  const seen = new Set<string>();
+  for (const address of recipients) {
+    const a = getAddress(address);
+    if (/^0x0{40}$/i.test(a) || a === getAddress(i.from) || a === VAULT_DISPERSE_ADDRESS || seen.has(a)) throw new Error("Invalid or duplicate bulk recipient.");
+    seen.add(a);
+  }
+  const max = (1n << 256n) - 1n;
+  const amounts = values.map((v) => {
+    if (!/^[1-9][0-9]{0,77}$/.test(v) || BigInt(v) > max) throw new Error("Invalid bulk amount.");
+    return BigInt(v);
+  });
+  const total = amounts.reduce((a, b) => a + b, 0n);
+  if (total > max || total.toString() !== i.value) throw new Error("Bulk total does not match the amounts.");
+  const n = BigInt(recipients.length);
+  if (BigInt(i.gas) < 21_000n + 9_000n * n || BigInt(i.gas) > 60_000n + 40_000n * n) throw new Error("Bulk gas limit is outside Vault bounds.");
+  if (JSON.stringify(i).length > 8192) throw new Error("Bulk request exceeds the Vault's 8192-character limit.");
+}
+
+export function buildVaultBulkIntent(a: Parameters<typeof buildVaultIntent>[0] & { recipients: string[]; values: bigint[] }): VaultIntent {
+  const total = a.values.reduce((x, y) => x + y, 0n);
+  const i = { ...buildVaultIntent({ ...a, to: VAULT_DISPERSE_ADDRESS, native: total, token: undefined }), kind: "native-disperse" as const, recipients: a.recipients.map(getAddress), values: a.values.map(String) };
+  validateVaultBulkIntent(i);
+  return i;
 }
 
 /** Throws unless the signed hex is exactly the reviewed intent, signed by its sender. */
@@ -56,8 +100,9 @@ export function verifyVaultSigned(signedHex: string, i: VaultIntent): Transactio
   try { tx = Transaction.from(hex); } catch { throw new Error("That signed transaction couldn't be read."); }
   const call = intentCall(i);
   const bad = (what: string) => { throw new Error(`Signed transaction doesn't match the request (${what}). Nothing was sent.`); };
-  if (!tx.signature || !tx.from) bad("no signature");
-  if (getAddress(tx.from!) !== getAddress(i.from)) bad("signed by a different address");
+  const sender = tx.from;
+  if (!tx.signature || !sender) throw new Error("Signed transaction has no signature. Nothing was sent.");
+  if (getAddress(sender) !== getAddress(i.from)) bad("signed by a different address");
   if (tx.chainId !== BigInt(i.chainId)) bad("network");
   if (tx.nonce !== i.nonce) bad("nonce");
   if (!tx.to || getAddress(tx.to) !== getAddress(call.to)) bad("recipient");
@@ -65,8 +110,12 @@ export function verifyVaultSigned(signedHex: string, i: VaultIntent): Transactio
   if (tx.data.toLowerCase() !== call.data.toLowerCase()) bad("token transfer data");
   if (tx.gasLimit !== BigInt(i.gas)) bad("gas limit");
   if (i.type === "eip1559") {
-    if (tx.type !== 2 || tx.maxFeePerGas !== BigInt(i.maxFeePerGas!) || tx.maxPriorityFeePerGas !== BigInt(i.maxPriorityFeePerGas!)) bad("fees");
-  } else if ((tx.type !== 0) || tx.gasPrice !== BigInt(i.gasPrice!)) bad("fees");
+    if (i.maxFeePerGas === undefined || i.maxPriorityFeePerGas === undefined) throw new Error("Incomplete intent fees.");
+    if (tx.type !== 2 || tx.maxFeePerGas !== BigInt(i.maxFeePerGas) || tx.maxPriorityFeePerGas !== BigInt(i.maxPriorityFeePerGas)) bad("fees");
+  } else {
+    if (i.gasPrice === undefined) throw new Error("Incomplete intent fees.");
+    if (tx.type !== 0 || tx.gasPrice !== BigInt(i.gasPrice)) bad("fees");
+  }
   if (tx.accessList && tx.accessList.length) bad("extra data");
   return tx;
 }

@@ -66,6 +66,7 @@ import { SignPanel } from "@/components/wallet/sign-panel";
 import { VaultSignDialog } from "@/components/wallet/vault/vault-sign-dialog";
 import { decodeVaultSecret, vaultAddresses, type VaultEvmPairing } from "@/lib/wallet/vault/pairing";
 import { vaultSend } from "@/lib/wallet/vault/send";
+import { supportsVaultBulk, vaultBulkTopUp } from "@/lib/wallet/vault/bulk";
 import { buildSweepPlan, recoveryGasCost, sweepFundingShortfall, vaultFundingRequirement } from "@/lib/wallet/recovery-plan";
 
 
@@ -1504,7 +1505,7 @@ function ScanPanel({
           <div className="font-mono text-xs uppercase tracking-widest text-primary">Your Vault recovery order</div>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
             <li>Scan the address range.</li>
-            <li>Use <b className="text-foreground">Smart top-up</b> below to fund token addresses that lack gas. Sign one payment per address.</li>
+            <li>Use <b className="text-foreground">Smart top-up</b> below to fund token addresses that lack gas. {supportsVaultBulk(decodeVaultSecret(secret.value), chainId) ? "Approve one bulk payment for up to 50 addresses." : "Sign one payment per address."}</li>
             <li>After those payments confirm, press <b className="text-foreground">Scan</b> again, then use <b className="text-foreground">Sweep All</b>.</li>
           </ol>
           <p className="mt-2 text-xs text-muted-foreground">Tokens are swept before native coins. Turn off “Hide {chain.symbol} balances” to include native coins. Address #0 stays untouched as the funding source.</p>
@@ -1625,6 +1626,7 @@ function FundGasPanel({
   const disperseAddr = getDisperseAddress(chainId);
   const isLedger = secret.kind === "ledger";
   const isVault = secret.kind === "vault";
+  const bulkVault = isVault && supportsVaultBulk(decodeVaultSecret(secret.value), chainId);
   // Vault top-ups are plain native transfers, so they do not need Disperse.
   const canFund = isVault || Boolean(disperseAddr);
   const [equalAmount, setEqualAmount] = useState("");
@@ -1720,11 +1722,15 @@ function FundGasPanel({
       toast.error("No recipients to fund");
       return;
     }
+    if (bulkVault && recipients.length > 50) {
+      toast.error("Vault bulk top-ups allow up to 50 addresses. Reduce the derived range or fund smaller groups.");
+      return;
+    }
     const total = values.reduce((a, b) => a + b, 0n);
 
     // Include every Vault payment's own gas, not just the amounts being sent.
-    const perFundingFee = isVault ? sweepCost : null;
-    if (isVault && perFundingFee === null) {
+    const perFundingFee = isVault && !bulkVault ? sweepCost : null;
+    if (isVault && !bulkVault && perFundingFee === null) {
       toast.error("The network fee isn't available yet. Try funding again in a moment.");
       return;
     }
@@ -1738,9 +1744,9 @@ function FundGasPanel({
       return;
     }
 
-    const method = isVault ? `as ${recipients.length} separate HME Vault payment${recipients.length === 1 ? "" : "s"}` : "via Disperse";
+    const method = bulkVault ? "via Disperse with one HME Vault approval" : isVault ? `as ${recipients.length} separate HME Vault payment${recipients.length === 1 ? "" : "s"}` : "via Disperse";
     if (!confirm(
-      `Send ${formatEther(total)} ${chain.symbol} total to ${recipients.length} address${recipients.length === 1 ? "" : "es"} ${method} on ${chain.name}? (${label})${isVault ? `\n\nAbout ${formatEther(required - total)} ${chain.symbol} is also needed for network fees. You will sign each top-up separately.` : ""}`,
+      `Send ${formatEther(total)} ${chain.symbol} total to ${recipients.length} address${recipients.length === 1 ? "" : "es"} ${method} on ${chain.name}? (${label})${bulkVault ? "\n\nThe exact maximum network fee and every recipient will appear in the signing request. Up to 50 addresses per approval." : isVault ? `\n\nAbout ${formatEther(required - total)} ${chain.symbol} is also needed for network fees. You will sign each top-up separately.` : ""}`,
     )) return;
 
 
@@ -1750,13 +1756,18 @@ function FundGasPanel({
     try {
       let tx;
       if (secret.kind === "vault") {
-        // Vault refuses contract calls like Disperse: one plain send per address.
         const pairing = decodeVaultSecret(secret.value);
+        if (bulkVault) {
+          setStatus(`Bulk gas top-up for ${recipients.length} addresses · waiting for one HME Vault approval`);
+          tx = await vaultBulkTopUp({ pairing, chainId, from: sourceAddress, recipients, values });
+          completed = recipients.length;
+        } else {
         for (let k = 0; k < recipients.length; k++) {
           setStatus(`Gas top-up ${k + 1} of ${recipients.length} · waiting for HME Vault`);
           tx = await vaultSend({ pairing, index: 0, from: sourceAddress, chainId, to: recipients[k], native: formatEther(values[k]), summary: `Gas top-up ${k + 1} of ${recipients.length}` });
           completed++;
           toast.success(`Top-up ${k + 1}/${recipients.length}: ${tx.hash.slice(0, 12)}…`);
+        }
         }
         if (!tx) return;
       } else if (secret.kind === "ledger") {
@@ -1820,7 +1831,7 @@ function FundGasPanel({
         <div>
           <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Fund gas · from #0</div>
           <p className="mt-1 text-xs text-muted-foreground">
-            {isVault ? "One plain payment per address, each signed on your Vault." : "One on-chain transaction funds many addresses via Disperse."} Source: {shorten(sourceAddress)}
+            {bulkVault ? "Bulk top-up · one Vault approval · up to 50 addresses." : isVault ? "One plain payment per address, each signed on your Vault." : "One on-chain transaction funds many addresses via Disperse."} Source: {shorten(sourceAddress)}
             {sourceBalance !== null && (
               <> · <span className="font-mono">{formatEther(sourceBalance)} {chain.symbol}</span></>
             )}

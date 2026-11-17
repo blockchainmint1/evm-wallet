@@ -12,6 +12,16 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.14.0",
+    date: "2026-11-17",
+    changes: [
+      "Updated HME Vault pairing enables one native bulk gas top-up approval for 1–50 addresses on Ethereum, BNB Chain and Base",
+      "Every recipient, total and maximum network fee is reviewed; bulk calldata is rebuilt locally and the signed reply must match exactly",
+      "Older Vault pairing codes and unsupported networks keep separate plain top-up payments; sweeps still require individual signatures",
+      "Preview integration only: independent contract review and an updated Vault phone round trip remain release requirements",
+    ],
+  },
+  {
     version: "v1.13.3",
     date: "2026-11-16",
     changes: [

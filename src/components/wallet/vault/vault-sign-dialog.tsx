@@ -58,7 +58,14 @@ export function VaultSignDialog() {
         <div className="space-y-1 rounded border border-border p-3 font-mono text-[11px] text-muted-foreground break-all">
           <div>From: {i.from} ({i.path})</div>
           <div>To: {i.to}</div>
-          {i.kind === "erc20-transfer" ? (
+          {i.kind === "native-disperse" ? (
+            <>
+              <div>Total: {formatUnits(i.value ?? "0", 18)} (native) · {i.recipients?.length} recipients</div>
+              <ol className="max-h-48 overflow-y-auto space-y-2" aria-label="Bulk top-up recipients">
+                {i.recipients?.map((address, index) => <li key={address}>{index + 1}. {address} · {formatUnits(i.values?.[index] ?? "0", 18)} native</li>)}
+              </ol>
+            </>
+          ) : i.kind === "erc20-transfer" ? (
             <>
               {req.tokenDisplay && <div>Amount: {formatUnits(i.amount!, req.tokenDisplay.decimals)} {req.tokenDisplay.symbol}</div>}
               <div>Token contract: {i.token} · raw amount {i.amount}</div>
