@@ -1,9 +1,11 @@
 # Focused wallet safety release
 
 ## Vault bulk top-ups
+- [x] Apply approved B1–B3 fixes; 122 tests pass, 50-recipient signing and fee-shortfall QR verified; supply complete source and missing v1.13.3 diff.
 - [x] Connect capability-gated native Disperse top-ups, preserving legacy and unsupported-chain transfers.
 - [x] Test matching signed replies, limits, cancellation and browser flow; provide auditor handoff.
-- [ ] Independent contract review and funded phone round trip (requires auditor and updated Vault APK).
+- [x] Independent v1.14.0 wallet and three-network contract review received; B1–B3 addressed in preview.
+- [ ] Review v1.14.1 changes and complete funded phone round trip, receipt, re-scan/sweep and revert checks (requires auditor, updated Vault APK and authorized funds).
 
 - [x] Prevent automatic duplicate-payment retries and test broadcast uncertainty.
 - [x] Restrict both RPC relays to bounded, validated wallet requests without wildcard cross-site access.

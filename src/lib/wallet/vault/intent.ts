@@ -107,7 +107,7 @@ export function verifyVaultSigned(signedHex: string, i: VaultIntent): Transactio
   if (tx.nonce !== i.nonce) bad("nonce");
   if (!tx.to || getAddress(tx.to) !== getAddress(call.to)) bad("recipient");
   if (tx.value !== call.value) bad("amount");
-  if (tx.data.toLowerCase() !== call.data.toLowerCase()) bad("token transfer data");
+  if (tx.data.toLowerCase() !== call.data.toLowerCase()) bad("payment data");
   if (tx.gasLimit !== BigInt(i.gas)) bad("gas limit");
   if (i.type === "eip1559") {
     if (i.maxFeePerGas === undefined || i.maxPriorityFeePerGas === undefined) throw new Error("Incomplete intent fees.");

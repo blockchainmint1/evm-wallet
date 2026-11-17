@@ -12,6 +12,16 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.14.1",
+    date: "2026-11-17",
+    changes: [
+      "Vault bulk top-ups use live gas estimates plus 10% headroom so fresh-address batches fit the unchanged signer limits",
+      "If address #0 can cover the payouts but not the maximum network fee, its funding QR now opens with the exact shortfall",
+      "Signed payment data mismatch warnings apply clearly to bulk and token payments alike",
+      "Preview only; updated Vault phone and funded recovery tests remain required before publishing",
+    ],
+  },
+  {
     version: "v1.14.0",
     date: "2026-11-17",
     changes: [

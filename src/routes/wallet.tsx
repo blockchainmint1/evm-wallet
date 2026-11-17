@@ -66,7 +66,7 @@ import { SignPanel } from "@/components/wallet/sign-panel";
 import { VaultSignDialog } from "@/components/wallet/vault/vault-sign-dialog";
 import { decodeVaultSecret, vaultAddresses, type VaultEvmPairing } from "@/lib/wallet/vault/pairing";
 import { vaultSend } from "@/lib/wallet/vault/send";
-import { supportsVaultBulk, vaultBulkTopUp } from "@/lib/wallet/vault/bulk";
+import { supportsVaultBulk, vaultBulkTopUp, VaultBulkFundingShortfall } from "@/lib/wallet/vault/bulk";
 import { buildSweepPlan, recoveryGasCost, sweepFundingShortfall, vaultFundingRequirement } from "@/lib/wallet/recovery-plan";
 
 
@@ -1789,6 +1789,10 @@ function FundGasPanel({
       setStatus(isVault ? `Finished: ${completed} of ${recipients.length} gas top-ups broadcast. Wait for confirmation, then scan again before sweeping.` : "Funding transaction broadcast.");
 
     } catch (e) {
+      if (e instanceof VaultBulkFundingShortfall) {
+        setQrReason(`#0 needs ${formatEther(e.shortfall)} more ${chain.symbol}, including the bulk payment's maximum network fee. Scan to top it up.`);
+        setQrOpen(true);
+      }
       setStatus(isVault && completed > 0 ? `Stopped after ${completed} of ${recipients.length} top-ups were broadcast. Do not repeat those payments; check the last error and explorer, then scan again.` : "Funding stopped. No further payments were started. Check the last error and explorer before retrying.");
       toast.error((e as Error).message);
     } finally {

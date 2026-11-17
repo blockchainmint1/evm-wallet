@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Interface, Wallet } from "ethers";
 import { xpubFromMnemonic, derivePrivateKey } from "../hd";
 import { parseVaultPairing, encodeVaultSecret, decodeVaultSecret, vaultAddress } from "./pairing";
-import { supportsVaultBulk } from "./bulk";
+import { supportsVaultBulk, bufferVaultBulkGas, checkVaultBulkBalance, VaultBulkFundingShortfall } from "./bulk";
 import { buildVaultBulkIntent, intentCall, validateVaultBulkIntent, verifyVaultSigned, VAULT_DISPERSE_ADDRESS } from "./intent";
 
 const words = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -12,6 +12,21 @@ const pairing = { fp: "73c5da0a", xpub };
 const recipients = Array.from({ length: 10 }, (_, index) => vaultAddress(xpub, index + 1).address);
 const fees = { type: 2 as const, maxFeePerGas: 30_000_000_000n, maxPriorityFeePerGas: 1_000_000_000n };
 const args = { fp: pairing.fp, index: 0, chainId: 1, from: vaultAddress(xpub, 0).address, to: VAULT_DISPERSE_ADDRESS, nonce: 7, gas: 200_000n, fees, recipients, values: recipients.map(() => 10n ** 15n) };
+
+test("50 fresh recipients fit the unchanged Vault ceiling with 10% headroom", () => {
+  const many = Array.from({ length: 50 }, (_, n) => vaultAddress(xpub, n + 1).address);
+  const gas = bufferVaultBulkGas(60_000n + 35_600n * 50n);
+  assert.equal(gas, 2_024_000n);
+  assert.doesNotThrow(() => buildVaultBulkIntent({ ...args, recipients: many, values: many.map(() => 1n), gas }));
+});
+test("bulk gas reserve rounds upward and oversized live estimates still fail closed", () => {
+  assert.equal(bufferVaultBulkGas(101n), 112n);
+  assert.throws(() => buildVaultBulkIntent({ ...args, gas: bufferVaultBulkGas(460_000n) }), /bounds/);
+});
+test("bulk funding includes the maximum fee and exposes the exact QR shortfall", () => {
+  assert.throws(() => checkVaultBulkBalance(1000n, 1000n, 200n, "ETH"), (error: unknown) => error instanceof VaultBulkFundingShortfall && error.shortfall === 200n);
+  assert.doesNotThrow(() => checkVaultBulkBalance(1200n, 1000n, 200n, "ETH"));
+});
 
 test("pairing preserves only recognized bulk capability across session encoding", () => {
   const p = parseVaultPairing(JSON.stringify({ hmvault: 1, ...pairing, evm: { xpub }, caps: ["native-disperse", "arbitrary-call"], btc: "ignored" }));
