@@ -15,9 +15,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     links: [{ rel: "canonical", href: "https://evm.honest.money/" }],
     meta: [
-      { title: "Vault — Multi-chain EVM Wallet" },
+      { title: "EVM Wallet — Honest Money Ecosystem" },
       { name: "description", content: "Self-custody browser wallet for Ethereum, BSC, and Base. Reveal your xpub, derive addresses, view balances, send tokens." },
-      { property: "og:title", content: "Vault — Multi-chain EVM Wallet" },
+      { property: "og:title", content: "EVM Wallet — Honest Money Ecosystem" },
       { property: "og:url", content: "https://evm.honest.money/" },
       { property: "og:description", content: "Self-custody browser wallet for Ethereum, BSC, and Base." },
       { property: "og:type", content: "website" },
