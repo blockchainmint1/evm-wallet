@@ -1,14 +1,31 @@
 export const IDLE_LOCK_MS = 5 * 60_000;
 export const HIDDEN_LOCK_MS = 2 * 60_000;
+/** Longest idle time allowed while an HME Vault request waits on the phone. */
+export const PENDING_IDLE_LOCK_MS = 15 * 60_000;
 
-export function startAutoLock(target: Window, doc: Document, lock: () => void) {
-  let idle = target.setTimeout(lock, IDLE_LOCK_MS);
+/**
+ * `isWaiting` reports a pending Vault request: the idle lock then waits up to
+ * PENDING_IDLE_LOCK_MS instead of IDLE_LOCK_MS. Hidden-tab and page-exit locks
+ * are never paused.
+ */
+export function startAutoLock(target: Window, doc: Document, lock: () => void, isWaiting: () => boolean = () => false) {
+  let extended = false;
+  const fire = () => {
+    if (!extended && isWaiting()) {
+      extended = true;
+      idle = target.setTimeout(fire, PENDING_IDLE_LOCK_MS - IDLE_LOCK_MS);
+      return;
+    }
+    lock();
+  };
+  let idle = target.setTimeout(fire, IDLE_LOCK_MS);
   let hidden: number | undefined;
   let hiddenAt: number | undefined;
   const activity = () => {
     if (doc.hidden) return;
     target.clearTimeout(idle);
-    idle = target.setTimeout(lock, IDLE_LOCK_MS);
+    extended = false;
+    idle = target.setTimeout(fire, IDLE_LOCK_MS);
   };
   const visibility = () => {
     if (doc.hidden) {

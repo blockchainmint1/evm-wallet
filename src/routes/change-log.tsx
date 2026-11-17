@@ -12,6 +12,14 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.14.2",
+    date: "2026-11-17",
+    changes: [
+      "While an HME Vault request waits on the phone, the idle lock waits up to 15 minutes instead of 5; switching away from the tab still locks after 2 minutes",
+      "HME Vault plain-coin payments to a smart-contract address are refused before signing, since they would fail and still cost a fee",
+    ],
+  },
+  {
     version: "v1.14.1",
     date: "2026-11-17",
     changes: [

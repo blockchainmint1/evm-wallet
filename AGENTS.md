@@ -15,3 +15,6 @@
 - A waiting Vault request belongs to the session that created it: locking, auto-locking or re-pairing cancels it and releases its reserved payment number, and a signed reply is broadcast only while that session is still current, so a stale QR can never move funds from a session that no longer exists.
 - Every wallet transaction routed through the shared send helper supplies its own chain fee fields and meets the chain's fee floor, so no payment path can sign with a missing or below-floor fee.
 - Vault bulk gas uses a rounded-up 10% reserve over live estimates without clamping to signer bounds; typed funding shortfalls carry the actual fee-inclusive deficit to the source funding QR so insufficient balances cannot reach signing.
+
+- Idle auto-lock extends to a fixed longer cap only while a Vault request is pending; hidden-tab and page-exit locks never pause, so long phone reviews survive without leaving an unattended wallet open indefinitely.
+- Vault plain-coin intents use fixed 21,000 gas, so the wallet refuses recipients with contract code before reserving a nonce; a reverted transfer would still cost fees.

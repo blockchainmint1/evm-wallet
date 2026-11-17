@@ -171,3 +171,9 @@ test("a cancelled Vault request can't wipe the request that replaced it", async 
   assert.equal(await second, "0xdead");
   assert.equal(useVaultRequest.getState().current, null);
 });
+
+import { assertPlainCoinRecipient as _plain } from "./intent";
+test("Vault plain-coin send refuses a smart-contract recipient", () => {
+  assert.throws(() => _plain("0x6080604052"), /smart contract/);
+  assert.doesNotThrow(() => _plain("0x"));
+});

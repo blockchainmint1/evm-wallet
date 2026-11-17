@@ -9,7 +9,7 @@ import { getProvider } from "../rpc";
 import { getFeeFields } from "../fees";
 import { releaseNonce, reserveNonce } from "../nonce";
 import { broadcastSignedTransaction } from "../broadcast";
-import { buildVaultIntent, intentCall, verifyVaultSigned, type VaultIntent } from "./intent";
+import { assertPlainCoinRecipient, buildVaultIntent, intentCall, verifyVaultSigned, type VaultIntent } from "./intent";
 import { vaultAddress, type VaultEvmPairing } from "./pairing";
 import { useWalletStore } from "../store";
 
@@ -74,6 +74,7 @@ export async function vaultSend(opts: {
   const provider = getProvider(opts.chainId);
   const native = opts.native !== undefined ? parseUnits(opts.native, 18) : undefined;
   const token = opts.token ? { address: opts.token.info.address, amount: parseUnits(opts.token.amount, opts.token.info.decimals) } : undefined;
+  if (!token) assertPlainCoinRecipient(await provider.getCode(opts.to));
   const nonce = await reserveNonce(provider, chain.chainId, derived.address);
   let signed: string;
   let intent: VaultIntent;

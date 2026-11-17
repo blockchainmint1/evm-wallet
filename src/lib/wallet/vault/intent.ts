@@ -119,3 +119,8 @@ export function verifyVaultSigned(signedHex: string, i: VaultIntent): Transactio
   if (tx.accessList && tx.accessList.length) bad("extra data");
   return tx;
 }
+
+/** Vault plain-coin sends use a fixed 21,000 gas, which a contract recipient can't accept. */
+export function assertPlainCoinRecipient(code: string) {
+  if (code && code !== "0x") throw new Error("That address is a smart contract. HME Vault plain-coin payments to contracts would fail and still cost a fee, so nothing was sent.");
+}
