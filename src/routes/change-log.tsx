@@ -12,6 +12,15 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.15.1",
+    date: "2026-11-19",
+    changes: [
+      "Batch sweeps refuse a token payment that needs more gas than HME Vault allows, instead of signing it with too little",
+      "If one payment in a batch fails to send, the payments after it are freed up so the next sweep isn't stuck",
+      "Coin balances left behind because the destination is a contract are now listed with the reason",
+    ],
+  },
+  {
     version: "v1.15.0",
     date: "2026-11-19",
     changes: [
