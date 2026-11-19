@@ -12,6 +12,14 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.15.2",
+    date: "2026-11-19",
+    changes: [
+      "Vault bulk top-ups now check HME Vault's network-fee limit before showing the QR, so a top-up the phone would refuse is stopped first with the limit named",
+      "Added a full test of a batch sweep where one payment is rejected partway through",
+    ],
+  },
+  {
     version: "v1.15.1",
     date: "2026-11-19",
     changes: [

@@ -28,6 +28,8 @@ const COIN_FEE = 21_000n * PER_GAS;
 const balances = new Map<string, bigint>();
 const contracts = new Set<string>();
 const broadcasts: { hex: string; hash: string }[] = [];
+/** Reject the broadcast after this many successes (undefined = never). */
+let failNext: number | undefined;
 
 const provider = {
   async getTransactionCount() { return 0; },
@@ -36,7 +38,9 @@ const provider = {
   async estimateGas() { return 60_000n; },
   async getFeeData() { return { gasPrice: PER_GAS, maxFeePerGas: PER_GAS, maxPriorityFeePerGas: 1_000_000_000n }; },
   async getBlock() { return { baseFeePerGas: 15_000_000_000n }; },
-  async broadcastTransaction(hex: string) { const hash = keccak256(hex); broadcasts.push({ hex, hash }); return { hash }; },
+  async broadcastTransaction(hex: string) {
+    if (failNext !== undefined && failNext-- === 0) throw new Error("node rejected");
+    const hash = keccak256(hex); broadcasts.push({ hex, hash }); return { hash }; },
   async getTransaction() { return null; },
 };
 
@@ -169,4 +173,22 @@ test("cancelling the first batch stops the sweep and marks every balance never s
   assert.equal(outcomes.length, 26);
   assert.equal(outcomes.every((o) => o.cancelled === true && o.hash === undefined), true);
   behaviour = "sign";
+});
+
+test("a broadcast rejected mid-batch keeps sent payments, labels the rest, and frees their numbers", async () => {
+  seen.length = 0; broadcasts.length = 0; behaviour = "sign";
+  const indexes = [70, 71, 72];
+  for (const index of indexes) balances.set(vaultAddress(xpub, index).address.toLowerCase(), 2n * 10n ** 18n);
+  failNext = 2; // third of six broadcasts is rejected and not found on the node
+  const outcomes = await vaultBatchSweep({ pairing, chainId: "ethereum", destination, jobs: jobsFor(indexes, 100_000_000n) });
+  failNext = undefined;
+  assert.equal(broadcasts.length, 2);
+  assert.equal(typeof outcomes[0].hash, "string");
+  assert.equal(typeof outcomes[1].hash, "string");
+  assert.match(outcomes[2].error ?? "", /explorer/);
+  for (const o of outcomes.slice(3)) assert.match(o.error ?? "", /^Not sent: an earlier payment/);
+  // Re-running the unsent addresses reuses their freed payment numbers.
+  const again = await vaultBatchSweep({ pairing, chainId: "ethereum", destination, jobs: jobsFor([71, 72], 100_000_000n) });
+  assert.deepEqual(seen[1].batch.items.map((it) => it.nonce), [0, 1, 0, 1]);
+  assert.equal(again.filter((o) => o.hash).length, 4);
 });
