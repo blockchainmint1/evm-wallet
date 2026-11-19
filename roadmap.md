@@ -37,19 +37,19 @@ Remaining audit work: strict nonce-based script policy needs coordinated hosting
 - [x] Inspect published reporting scripts and correct privacy details where hosting changes behavior.
 - [x] Test message signing, locked-session access and regression rules; 75 tests pass, save v1.11.3.
 
-Hardware signing and funded on-chain completion cannot be exercised without Bobby's Ledger or an authorized funded test wallet. Browser review checks used a disposable wallet and simulated balances; no funds were sent. Rate limiting is deferred because the platform has no standard primitive.
+Hardware signing and funded on-chain completion cannot be exercised without the owner's Ledger or an authorized funded test wallet. Browser review checks used a disposable wallet and simulated balances; no funds were sent. Rate limiting is deferred because the platform has no standard primitive.
 
 ## THORChain switch (v1.12.0)
 - [x] Replace LI.FI Swap and Bridge with native THORChain routes (Ethereum, Base, BNB Smart Chain); remove LI.FI code.
 - [x] Pinned routers, two-server vault check, wallet-built memo with 1% after-fee floor, exact approvals; 10 new tests.
-- [ ] First real swap with funds and a Ledger confirmation (needs Bobby's device and funds).
+- [ ] First real swap with funds and a Ledger confirmation (needs the owner's device and funds).
 
 ## HME Vault (v1.13.x)
 - [x] Pair Vault by QR (EVM key only), scan/sweep its addresses, sign sends/sweeps/top-ups by QR
 - [x] Add animated-QR part dots, direct part selection, and per-part scan progress
 - [x] Guide Vault gas funding and sweeping with clear per-address signing progress
 - [x] Test and browser-verify the updated Vault flow; save an auditor review packet
-- [ ] Real Vault phone round trip with a small amount (needs Bobby's device)
+- [ ] Real Vault phone round trip with a small amount (needs the owner's device)
 - [ ] Vault THORChain swaps (needs memo `/1/1` alignment and approval support in Vault)
 
 ## Live site
@@ -64,8 +64,8 @@ Hardware signing and funded on-chain completion cannot be exercised without Bobb
 - [x] Show token amounts readably with the raw value underneath (V7)
 - [x] Re-check sweep amounts against live fees and report the most that fits (V8)
 - [x] 95 tests pass, typecheck clean, browser-verified pairing, signing dialog, lock cleanup and fee guard
-- [ ] Pairing fingerprint confirmation (V5) — Bobby declined this change
-- [ ] Real Vault phone round trip with a small amount (needs Bobby's device)
+- [ ] Pairing fingerprint confirmation (V5) — the owner declined this change
+- [ ] Real Vault phone round trip with a small amount (needs the owner's device)
 
 ## Home page identity
 - [x] Home page tab and share titles say EVM Wallet, not Vault
@@ -76,6 +76,6 @@ Hardware signing and funded on-chain completion cannot be exercised without Bobb
 - [x] Spec v3 written with all auditor corrections (25-item cap, own/external destination label, base64 reply, fingerprint self-check, destination checksum before labelling)
 - [x] Auditor signed off v1.14.2 (idle-lock extension, contract-recipient refusal) and approved the spec direction
 - [x] v1.13.3 and v1.14.1 diffs delivered to auditor for closeout (in evm-wallet-review-v1.14.1.zip)
-- [x] Vault team built `sweep-batch` (APK 0.1.202611171732, 442 tests); the website APK swap still waits on Bobby's Pixel checklist
+- [x] Vault team built `sweep-batch` (APK 0.1.202611171732, 442 tests); the website APK swap still waits on the owner's device checklist
 - [x] Wallet-side batch sweep in v1.15.0 preview: capability-gated, older Vaults keep one-at-a-time; 148 tests pass
-- [ ] Funded phone round trip with the batch sweep (needs Bobby's Vault phone and small balances)
+- [ ] Funded phone round trip with the batch sweep (needs the owner's Vault phone and small balances)

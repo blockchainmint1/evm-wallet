@@ -4,6 +4,8 @@
 
 **Live app:** https://evm.honest.money · **Preview:** https://evm-wallet.lovable.app
 
+> **Which version is live?** The version number in the app header (and on `/change-log`) is the source of truth. The live site runs the last audited release; this repository and the preview may be ahead of it while changes wait for independent audit.
+
 ---
 
 ## What is HME?
@@ -60,3 +62,9 @@ bun test
 - [texitcoin.org/build](https://texitcoin.org/build) — build on TEXITcoin & Omni
 - [zerochill.com/build](https://zerochill.com/build) — build on Zero Chill
 - [Manifesto](https://evm.honest.money/manifesto) · [Terms](https://evm.honest.money/terms) · [Privacy](https://evm.honest.money/privacy)
+
+## Security & license
+
+Report security problems privately to **help@honest.money** — see [SECURITY.md](SECURITY.md).
+
+Released under the [MIT License](LICENSE).
