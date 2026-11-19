@@ -46,9 +46,15 @@ Built with [Lovable](https://lovable.dev) on TanStack Start (React 19, Vite, Tai
 ```sh
 git clone <this-repository-url>
 cd <repository-name>
-npm i
-npm run dev
+./scripts/install-public.sh   # one-time: installs from the public npm registry
+bun run dev
 ```
+
+The checked-in lock file points at Lovable's private package store, so a plain
+`bun install` only works inside Lovable. The script removes the one
+Lovable-only build helper and regenerates the lock file against the public
+npm registry; the build configuration automatically falls back to the same
+plugin stack assembled from public packages. Requires [bun](https://bun.sh).
 
 Run the safety test suite with:
 
