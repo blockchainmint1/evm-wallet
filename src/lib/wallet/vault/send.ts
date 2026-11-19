@@ -12,20 +12,55 @@ import { broadcastSignedTransaction } from "../broadcast";
 import { assertPlainCoinRecipient, buildVaultIntent, intentCall, verifyVaultSigned, type VaultIntent } from "./intent";
 import { vaultAddress, type VaultEvmPairing } from "./pairing";
 import { useWalletStore } from "../store";
+import type { VaultSweepBatch } from "./batch-sweep";
 
-export type VaultRequest = {
-  intent: VaultIntent;
-  summary: string;
-  /** Token metadata so the dialog can show "1.00 USDC" instead of raw units. */
-  tokenDisplay?: { symbol: string; decimals: number };
-  resolve: (hex: string) => void;
-  reject: (e: Error) => void;
-};
+/**
+ * One Vault request on screen at a time. A single payment carries its intent;
+ * a batch sweep carries the exact request text the Vault hashes before signing.
+ */
+export type VaultRequest =
+  | {
+      mode: "single";
+      intent: VaultIntent;
+      summary: string;
+      /** Token metadata so the dialog can show "1.00 USDC" instead of raw units. */
+      tokenDisplay?: { symbol: string; decimals: number };
+      resolve: (hex: string) => void;
+      reject: (e: Error) => void;
+    }
+  | {
+      mode: "sweep";
+      batch: VaultSweepBatch;
+      /** Exact string shown in the QR; the signed reply must hash to it. */
+      text: string;
+      summary: string;
+      labels: string[];
+      feeLabel: string;
+      resolve: (hex: string) => void;
+      reject: (e: Error) => void;
+    };
 
 export const useVaultRequest = create<{ current: VaultRequest | null; set: (r: VaultRequest | null) => void }>((set) => ({
   current: null,
   set: (current) => set({ current }),
 }));
+
+/**
+ * A request the user (or a lock) withdrew before it was signed. Nothing can be
+ * on-chain from it, so callers report it as "not sent" rather than "needs review".
+ */
+export class VaultRequestCancelled extends Error {
+  readonly cancelled = true;
+  constructor(message: string) {
+    super(message);
+    this.name = "VaultRequestCancelled";
+  }
+}
+
+export function isVaultRequestCancelled(error: unknown): boolean {
+  return error instanceof VaultRequestCancelled
+    || (typeof error === "object" && error !== null && (error as { cancelled?: boolean }).cancelled === true);
+}
 
 /**
  * A pending request belongs to the session that created it. Locking, auto-lock
@@ -37,14 +72,14 @@ useWalletStore.subscribe((state, previous) => {
   const pending = useVaultRequest.getState().current;
   if (!pending) return;
   useVaultRequest.getState().set(null);
-  pending.reject(new Error("Vault session ended. The waiting payment was cancelled and nothing was sent."));
+  pending.reject(new VaultRequestCancelled("Vault session ended. The waiting payment was cancelled and nothing was sent."));
 });
 
 /** Hand an unsigned intent to the on-screen QR exchange and wait for the reply. */
 export function askVault(intent: VaultIntent, summary: string, tokenDisplay?: { symbol: string; decimals: number }) {
   let req: VaultRequest | undefined;
   return new Promise<string>((resolve, reject) => {
-    req = { intent, summary, tokenDisplay, resolve, reject };
+    req = { mode: "single", intent, summary, tokenDisplay, resolve, reject };
     useVaultRequest.getState().set(req);
   }).finally(() => {
     // Only clear the screen if this request is still the one on it, so a

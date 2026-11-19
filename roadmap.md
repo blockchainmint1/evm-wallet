@@ -72,9 +72,10 @@ Hardware signing and funded on-chain completion cannot be exercised without Bobb
 - [x] Home page description and intro line list Zero Chill alongside Ethereum, BSC and Base
 - [ ] Publish so evm.honest.money serves the new titles (awaits audit and phone test)
 
-## Vault batch sweep (spec only, nothing built)
+## Vault batch sweep
 - [x] Spec v3 written with all auditor corrections (25-item cap, own/external destination label, base64 reply, fingerprint self-check, destination checksum before labelling)
 - [x] Auditor signed off v1.14.2 (idle-lock extension, contract-recipient refusal) and approved the spec direction
 - [x] v1.13.3 and v1.14.1 diffs delivered to auditor for closeout (in evm-wallet-review-v1.14.1.zip)
-- [ ] Vault team builds `sweep-batch` capability and ships APK (needs HME Vault project)
-- [ ] Wallet-side batch sweep after the Vault ships (capability-gated, older Vaults keep one-at-a-time)
+- [x] Vault team built `sweep-batch` (APK 0.1.202611171732, 442 tests); the website APK swap still waits on Bobby's Pixel checklist
+- [x] Wallet-side batch sweep in v1.15.0 preview: capability-gated, older Vaults keep one-at-a-time; 148 tests pass
+- [ ] Funded phone round trip with the batch sweep (needs Bobby's Vault phone and small balances)

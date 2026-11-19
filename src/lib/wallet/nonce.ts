@@ -47,6 +47,34 @@ export function releaseNonce(chainId: number, address: string, nonce: number) {
   }
 }
 
+/**
+ * Reserve `count` consecutive nonces for one address with a single node read.
+ * Batch signing needs a run of nonces that the signer can check are in order.
+ */
+export async function reserveNonces(
+  provider: Provider,
+  chainId: number,
+  address: string,
+  count: number,
+): Promise<number[]> {
+  if (!Number.isSafeInteger(count) || count < 1) throw new Error("Invalid nonce count.");
+  const fromNode = await provider.getTransactionCount(address, "pending");
+  const k = key(chainId, address);
+  const mine = lastUsed.get(k);
+  const first = mine != null && mine + 1 > fromNode ? mine + 1 : fromNode;
+  lastUsed.set(k, first + count - 1);
+  return Array.from({ length: count }, (_, i) => first + i);
+}
+
+/** Undo a run of reserved nonces, but only while this browser still holds them. */
+export function releaseNonces(chainId: number, address: string, first: number, count: number) {
+  if (!Number.isSafeInteger(count) || count < 1) return;
+  const k = key(chainId, address);
+  if (lastUsed.get(k) !== first + count - 1) return;
+  if (first === 0) lastUsed.delete(k);
+  else lastUsed.set(k, first - 1);
+}
+
 /** How many of this address's transactions are still pending on the node. */
 export async function getPendingCount(provider: Provider, address: string): Promise<number> {
   const [pending, latest] = await Promise.all([

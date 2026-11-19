@@ -6,7 +6,11 @@
 import { HDKey } from "@scure/bip32";
 import { computeAddress, getAddress } from "ethers";
 
-export type VaultEvmPairing = { fp: string; xpub: string; caps?: ["native-disperse"] };
+/** Capabilities this wallet understands from a Vault pairing code. */
+export type VaultCapability = "native-disperse" | "sweep-batch";
+const KNOWN_CAPABILITIES: readonly VaultCapability[] = ["native-disperse", "sweep-batch"];
+
+export type VaultEvmPairing = { fp: string; xpub: string; caps?: VaultCapability[] };
 
 const XPUB_RE = /^xpub[1-9A-HJ-NP-Za-km-z]{100,115}$/;
 
@@ -40,7 +44,10 @@ export function parseVaultPairing(text: string): VaultEvmPairing {
     if (evm.path !== undefined && evm.path !== "m/44'/60'/0'/0/0") throw new Error("Pairing address path is not m/44'/60'/0'/0/0.");
     if (getAddress(evm.address) !== vaultAddress(xpub, 0).address) throw new Error("Pairing address doesn't match its Ethereum key. Pairing refused.");
   }
-  return { fp, xpub, ...(Array.isArray(o.caps) && o.caps.includes("native-disperse") ? { caps: ["native-disperse"] as ["native-disperse"] } : {}) };
+  // Keep only capabilities this wallet knows, in a stable order, so the same
+  // Vault code and a re-encoded session always produce the same pairing.
+  const caps = KNOWN_CAPABILITIES.filter((capability) => Array.isArray(o.caps) && o.caps.includes(capability));
+  return { fp, xpub, ...(caps.length ? { caps } : {}) };
 }
 
 export function encodeVaultSecret(p: VaultEvmPairing) { return JSON.stringify(p); }

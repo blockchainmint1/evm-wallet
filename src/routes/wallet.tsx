@@ -65,9 +65,11 @@ import { BridgePanel } from "@/components/wallet/bridge-panel";
 import { SignPanel } from "@/components/wallet/sign-panel";
 import { VaultSignDialog } from "@/components/wallet/vault/vault-sign-dialog";
 import { decodeVaultSecret, vaultAddresses, type VaultEvmPairing } from "@/lib/wallet/vault/pairing";
-import { vaultSend } from "@/lib/wallet/vault/send";
+import { isVaultRequestCancelled, vaultSend } from "@/lib/wallet/vault/send";
 import { supportsVaultBulk, vaultBulkTopUp, VaultBulkFundingShortfall } from "@/lib/wallet/vault/bulk";
+import { supportsVaultSweepBatch, vaultBatchSweep, SWEEP_MAX_ITEMS } from "@/lib/wallet/vault/batch-sweep";
 import { buildSweepPlan, recoveryGasCost, sweepFundingShortfall, vaultFundingRequirement } from "@/lib/wallet/recovery-plan";
+import { sweepSummary } from "@/lib/wallet/sweep-summary";
 
 
 export const Route = createFileRoute("/wallet")({
@@ -1431,13 +1433,44 @@ function ScanPanel({
       toast.info("Nothing to sweep");
       return;
     }
-    const ledgerNote = isLedger ? `\n\nYou will be prompted on your Ledger for each transaction.` : secret.kind === "vault" ? `\n\nEach balance needs its own HME Vault QR signature (scan out, approve, scan back).` : "";
+    const vaultPairing = secret.kind === "vault" ? decodeVaultSecret(secret.value) : null;
+    const batchReady = vaultPairing !== null && supportsVaultSweepBatch(vaultPairing, chainId);
+    const approvals = Math.ceil(jobs.length / SWEEP_MAX_ITEMS);
+    const ledgerNote = isLedger ? `\n\nYou will be prompted on your Ledger for each transaction.` : vaultPairing ? (batchReady ? `\n\nHME Vault signs up to ${SWEEP_MAX_ITEMS} payments in one approval: ${approvals} approval${approvals === 1 ? "" : "s"} in total.` : `\n\nEach balance needs its own HME Vault QR signature (scan out, approve, scan back).`) : "";
     const skipNote = skipped > 0 ? `\n\n${skipped} token balance${skipped === 1 ? "" : "s"} below $${minUsd} will be skipped.` : "";
     if (!confirm(`Sweep ${jobs.length} balance${jobs.length === 1 ? "" : "s"} ≥ $${minUsd} → ${destination}?${ledgerNote}${skipNote}\n\nFailures will be skipped and reported at the end.`)) {
       return;
     }
+    if (vaultPairing && batchReady) {
+      const batchJobs = jobs.map(({ row, asset }) => asset === "native"
+        ? { index: row.index, address: row.address, kind: "native" as const }
+        : { index: row.index, address: row.address, kind: "token" as const, token: asset, raw: row.tokens.find((t) => t.token.address === asset.address)?.raw ?? 0n });
+      setStatus("");
+      try {
+        const outcomes = await vaultBatchSweep({ pairing: vaultPairing, chainId, destination: destination.trim(), jobs: batchJobs, status: setStatus });
+        let ok = 0;
+        let failed = 0;
+        let stopped = 0;
+        outcomes.forEach((outcome, i) => {
+          const { row, asset } = jobs[i];
+          const symbol = asset === "native" ? chain.symbol : asset.symbol;
+          if (outcome.hash) { ok++; toast.success(`#${row.index} ${symbol}: ${outcome.hash.slice(0, 12)}…`); }
+          else if (outcome.cancelled) stopped++;
+          else { failed++; toast.error(`#${row.index} ${symbol}: ${outcome.error ?? "not sent"}`); }
+        });
+        setStatus(sweepSummary(ok, jobs.length, failed, stopped));
+        if (failed === 0 && stopped === 0) toast.success(`Swept ${ok}/${jobs.length} balances`);
+        else if (failed === 0) toast.info(`Sweep stopped: ${ok} of ${jobs.length} sent, the rest were never signed.`);
+        else toast.warning(`Swept ${ok}/${jobs.length} — ${failed} failed`);
+      } catch (e) {
+        toast.error((e as Error).message);
+        setStatus("");
+      }
+      return;
+    }
     let ok = 0;
     let failed = 0;
+    let stopped = 0;
     for (let i = 0; i < jobs.length; i++) {
       const { row, asset } = jobs[i];
       const key = `${row.index}-${asset === "native" ? "native" : asset.address}`;
@@ -1450,13 +1483,20 @@ function ScanPanel({
           toast.success(`#${row.index} ${asset === "native" ? chain.symbol : asset.symbol}: ${tx.hash.slice(0, 12)}…`);
         }
       } catch (e) {
+        if (isVaultRequestCancelled(e)) {
+          // The QR was withdrawn before signing: nothing can be on-chain from it,
+          // and the rest of the sweep shouldn't keep asking for signatures.
+          stopped += jobs.length - i;
+          break;
+        }
         failed++;
         toast.error(`#${row.index} ${asset === "native" ? chain.symbol : asset.symbol}: ${(e as Error).message}`);
       }
     }
     setSweepingKey(null);
-    setStatus(failed === 0 ? `Finished: ${ok} of ${jobs.length} balances broadcast.` : `Finished: ${ok} broadcast, ${failed} need review. Check the errors and explorer before retrying anything.`);
-    if (failed === 0) toast.success(`Swept ${ok}/${jobs.length} balances`);
+    setStatus(sweepSummary(ok, jobs.length, failed, stopped));
+    if (failed === 0 && stopped === 0) toast.success(`Swept ${ok}/${jobs.length} balances`);
+    else if (failed === 0) toast.info(`Sweep stopped: ${ok} of ${jobs.length} sent, the rest were never signed.`);
     else toast.warning(`Swept ${ok}/${jobs.length} — ${failed} failed`);
   }
 

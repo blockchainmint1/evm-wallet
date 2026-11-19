@@ -12,6 +12,18 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.15.0",
+    date: "2026-11-19",
+    changes: [
+      "Scan & Sweep now sweeps many balances with one HME Vault approval: up to 25 plain-coin and token payments to one destination, reviewed as a full list on the phone",
+      "Token balances are paid before the coin at each address on consecutive payment numbers, so a token transfer is never left without gas",
+      "Every signed payment is checked against the reviewed request before any of it is broadcast; a mismatched or partial reply sends nothing",
+      "Cancelling a sweep now says plainly that nothing was signed, instead of asking you to check the explorer",
+      "Older Vault pairing codes keep the one-balance-at-a-time sweep",
+      "Preview only: an updated Vault phone and a funded round trip remain required before publishing",
+    ],
+  },
+  {
     version: "v1.14.2",
     date: "2026-11-17",
     changes: [
