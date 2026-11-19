@@ -2,7 +2,7 @@
 
 **A self-custody Ethereum wallet with hardware signing, offline Vault pairing, and cross-chain swaps — part of the [Honest Money Ecosystem](https://honest.money).**
 
-**Live app:** https://evm.honest.money · **Preview:** https://evm-wallet.lovable.app
+**Live app:** https://evm.honest.money · **Also at:** https://evm-wallet.lovable.app
 
 > **Which version is live?** The version number in the app header (and on `/change-log`) is the source of truth. The live site runs the last audited release; this repository and the preview may be ahead of it while changes wait for independent audit.
 
