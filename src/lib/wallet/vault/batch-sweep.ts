@@ -280,14 +280,32 @@ export function askVaultSweep(batch: VaultSweepBatch, text: string, summary: str
   });
 }
 
+/**
+ * After a broadcast failure at `sent` (items before it went out), rewind each
+ * address's reserved run back to its first unsent payment number.
+ */
+export function releaseUnsentNonces(
+  chainId: number,
+  senders: string[],
+  sets: Map<string, { address: string; first: number; count: number }>,
+  sent: number,
+) {
+  for (const [key, set] of sets) {
+    const alreadySent = senders.slice(0, sent).filter((a) => a.toLowerCase() === key).length;
+    if (alreadySent < set.count) releaseNonces(chainId, set.address, set.first + alreadySent, set.count - alreadySent);
+  }
+}
+
 /** Token gas with the same 20% headroom single sends use, kept inside Vault's bounds. */
 async function estimateTokenGas(provider: ReturnType<typeof getProvider>, from: string, to: string, token: TokenInfo, amount: bigint) {
   if (amount <= 0n) throw new Error("Token amount must be positive.");
   const data = erc20.encodeFunctionData("transfer", [to, amount]);
   const estimate = await provider.estimateGas({ from, to: token.address, data });
-  if (estimate > TOKEN_GAS_MAX) throw new Error(`${token.symbol} needs more gas than HME Vault allows in a batch.`);
-  const withHeadroom = (estimate * 12n) / 10n;
-  return withHeadroom < TOKEN_GAS_MIN ? TOKEN_GAS_MIN : withHeadroom > TOKEN_GAS_MAX ? TOKEN_GAS_MAX : withHeadroom;
+  const withHeadroom = (estimate * 12n + 9n) / 10n;
+  // Never clamp down: a transfer signed with less gas than it needs reverts,
+  // burns the fee and uses up the payment number. Refuse it instead.
+  if (withHeadroom > TOKEN_GAS_MAX) throw new Error(`${token.symbol} needs more gas than HME Vault allows in a batch, so it was left in place.`);
+  return withHeadroom < TOKEN_GAS_MIN ? TOKEN_GAS_MIN : withHeadroom;
 }
 
 function toVaultFees(fee: FeeFields): VaultFees {
@@ -396,7 +414,12 @@ export async function vaultBatchSweep(opts: {
       assertPlainCoinRecipient(await provider.getCode(destination));
     } catch (error) {
       const message = (error as Error).message;
-      for (const p of planned) if (p.native !== undefined) outcomes[p.position] = { error: message };
+      for (const p of planned) {
+        if (p.native === undefined) continue;
+        outcomes[p.position] = {
+          error: `Coin balance left at address #${p.job.index}: the destination is a contract and can't take a plain coin payment. ${message}`,
+        };
+      }
       const kept = planned.filter((p) => p.native === undefined);
       planned.splice(0, planned.length, ...kept);
     }
@@ -432,6 +455,7 @@ export async function vaultBatchSweep(opts: {
       set.first = (await reserveNonces(provider, chain.chainId, set.address, set.count))[0];
     }
     let broadcasting = false;
+    let sentCount = 0;
     try {
       const used = new Map<string, number>();
       const items = batch.map((p) => {
@@ -458,12 +482,24 @@ export async function vaultBatchSweep(opts: {
       for (let i = 0; i < signed.length; i++) {
         const result = await broadcastSignedTransaction(provider, signed[i]);
         outcomes[batch[i].position] = { hash: result.hash };
+        sentCount = i + 1;
         opts.status?.(`${batchLabel}: sent ${i + 1} of ${signed.length}`);
       }
     } catch (error) {
       // Before the first broadcast nothing is on-chain, so the run of nonces is free again.
       if (!broadcasting) {
         for (const set of nonceSets.values()) releaseNonces(chain.chainId, set.address, set.first, set.count);
+      } else {
+        // Per payment: the one that failed was not found on the node (the
+        // broadcast helper already checked its hash), and everything after it
+        // was never sent, so those payment numbers are free again. Payments
+        // that went out keep theirs.
+        releaseUnsentNonces(chain.chainId, batch.map((p) => p.job.address), nonceSets, sentCount);
+        for (const p of batch.slice(sentCount + 1)) {
+          if (!outcomes[p.position].hash && !outcomes[p.position].error) {
+            outcomes[p.position] = { error: "Not sent: an earlier payment in this batch failed. Nothing was broadcast for this one." };
+          }
+        }
       }
       const message = (error as Error).message;
       const cancelled = isVaultRequestCancelled(error);
