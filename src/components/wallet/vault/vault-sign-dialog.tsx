@@ -17,9 +17,9 @@ function SingleDetails({ req }: { req: SingleRequest }) {
   const i = req.intent;
   const fee = BigInt(i.gas) * BigInt(i.maxFeePerGas ?? i.gasPrice ?? "0");
   return (
-    <div className="space-y-1 rounded border border-border p-3 font-mono text-[11px] text-muted-foreground break-all">
-      <div>From: {i.from} ({i.path})</div>
-      <div>To: {i.to}</div>
+    <div className="space-y-1 rounded border border-border p-3 font-mono text-[11px] text-muted-foreground">
+      <div className="break-all">From: {i.from} ({i.path})</div>
+      <div className="break-all">To: {i.to}</div>
       {i.kind === "native-disperse" ? (
         <>
           <div>Total: {formatUnits(i.value ?? "0", 18)} (native) · {i.recipients?.length} recipients</div>
@@ -30,7 +30,7 @@ function SingleDetails({ req }: { req: SingleRequest }) {
       ) : i.kind === "erc20-transfer" ? (
         <>
           {req.tokenDisplay && <div>Amount: {formatUnits(i.amount!, req.tokenDisplay.decimals)} {req.tokenDisplay.symbol}</div>}
-          <div>Token contract: {i.token} · raw amount {i.amount}</div>
+          <div className="break-all">Token contract: {i.token} · raw amount {i.amount}</div>
         </>
       ) : <div>Amount: {formatUnits(i.value!, 18)} (native)</div>}
       <div>Network ID {i.chainId} · nonce {i.nonce} · max fee {formatUnits(fee, 18)} native</div>
@@ -41,10 +41,10 @@ function SingleDetails({ req }: { req: SingleRequest }) {
 /** A whole batch: every payment the one approval will sign. */
 function SweepDetails({ req }: { req: SweepRequest }) {
   return (
-    <div className="space-y-1 rounded border border-border p-3 font-mono text-[11px] text-muted-foreground break-all">
-      <div>Destination: {req.batch.destination}</div>
+    <div className="space-y-1 rounded border border-border p-3 font-mono text-[11px] text-muted-foreground">
+      <div className="break-all">Destination: {req.batch.destination}</div>
       <div>Network ID {req.batch.chainId} · {req.batch.items.length} payments · max fee {req.feeLabel}</div>
-      <ol className="max-h-48 overflow-y-auto space-y-2" aria-label="Batch sweep payments">
+      <ol className="max-h-32 overflow-y-auto space-y-2" aria-label="Batch sweep payments">
         {req.labels.map((label, index) => <li key={index}>{index + 1}. {label}</li>)}
       </ol>
       <p className="text-[10px]">Every payment goes to this one destination. One approval signs them all.</p>
@@ -66,6 +66,21 @@ export function VaultSignDialog() {
     setError("");
     setMayBeSigned(false);
   }, [req]);
+  // On a phone the QR can sit below the dialog's visible area, where the Vault
+  // phone can't read it. Bring it fully on screen, but only when it is actually
+  // cut off — layouts that already fit (desktop) are left exactly as they are.
+  useEffect(() => {
+    if (!req || step !== "show") return;
+    const id = window.setTimeout(() => {
+      const img = document.querySelector('img[alt^="Vault request QR part"]');
+      const box = img?.closest("[role=dialog]");
+      if (!(img instanceof HTMLElement) || !(box instanceof HTMLElement)) return;
+      const ib = img.getBoundingClientRect(), bb = box.getBoundingClientRect();
+      const hidden = Math.max(0, ib.bottom - bb.bottom) + Math.max(0, bb.top - ib.top);
+      if (hidden > 1) box.scrollTop += ib.bottom - bb.bottom + 12;
+    }, 250);
+    return () => window.clearTimeout(id);
+  }, [req, step]);
   // Closing this dialog (lock, auto-lock, navigation, tab unmount) cancels the
   // waiting request, so its nonce is released instead of lingering for a
   // later session to complete.
