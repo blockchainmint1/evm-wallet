@@ -163,6 +163,9 @@ export function explainLedgerError(error: unknown, kind?: LedgerTransportKind) {
   if (/bluetooth.*not supported|web bluetooth not supported/i.test(message)) {
     return "This browser does not expose Web Bluetooth. Use Chrome or Edge; Nano S / S Plus do not support Bluetooth.";
   }
+  if (/user gesture/i.test(message)) {
+    return "The browser blocked the device pop-up because loading took too long. Tap Connect once more — it should open right away now.";
+  }
   if (/user cancelled|access denied|permission/i.test(message)) {
     return kind === "ble"
       ? "Bluetooth pairing was cancelled or blocked. Keep the Ledger unlocked with Bluetooth enabled, then try again from the button."
@@ -302,6 +305,18 @@ export async function isBleSupported(): Promise<boolean> {
 }
 
 let openConnection: LedgerConnection | null = null;
+
+/** Load Ledger code ahead of the click, so the browser's device picker still
+ * counts as a direct response to the user's tap (slow loading breaks that). */
+export async function preloadLedger(): Promise<void> {
+  try {
+    await loadLedger();
+    if (await isHidSupported()) await loadHidTransport();
+    if (await isBleSupported()) await loadBleTransport();
+  } catch (e) {
+    emitLedgerDiagnostic("error", `Ledger preload failed: ${getDiagnosticErrorLabel(e)}`);
+  }
+}
 const transportPreference = createLedgerTransportPreference();
 
 export async function connectLedger(requestedKind?: LedgerTransportKind): Promise<LedgerConnection> {
@@ -322,7 +337,15 @@ export async function connectLedger(requestedKind?: LedgerTransportKind): Promis
     const { Eth } = await loadLedger();
     const factory = kind === "ble" ? await loadBleTransport() : await loadHidTransport();
     emitLedgerDiagnostic("info", `Requesting Ledger ${kind.toUpperCase()} device permission`);
-    const transport = kind === "hid" && typeof factory.request === "function" ? await factory.request() : await factory.create();
+    let transport: Transport;
+    try {
+      transport = kind === "hid" && typeof factory.request === "function" ? await factory.request() : await factory.create();
+    } catch (e) {
+      if (/reading 'open'|No device selected|NotFoundError/i.test(String((e as Error)?.message ?? e))) {
+        throw new Error("No Ledger was picked in the browser pop-up. Plug in and unlock the Ledger, open the Ethereum app, tap Connect again and choose it from the list.");
+      }
+      throw e;
+    }
     emitLedgerDiagnostic("info", "Ledger transport opened");
     const eth = new Eth(transport);
     openConnection = { transport, eth };

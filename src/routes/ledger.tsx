@@ -13,6 +13,7 @@ import {
   getLedgerAccountXpub,
   isHidSupported,
   isBleSupported,
+  preloadLedger,
   listenLedgerDiagnostics,
   type LedgerDiagnostic,
   type LedgerTransportKind,
@@ -48,6 +49,7 @@ function LedgerPage() {
   useEffect(() => {
     isHidSupported().then(setHid);
     isBleSupported().then(setBle);
+    void preloadLedger();
     setDiagnostics(getLedgerDiagnostics());
     const stopListening = listenLedgerDiagnostics(() => setDiagnostics(getLedgerDiagnostics()));
     return () => {
