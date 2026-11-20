@@ -163,6 +163,12 @@ export function explainLedgerError(error: unknown, kind?: LedgerTransportKind) {
   if (/bluetooth.*not supported|web bluetooth not supported/i.test(message)) {
     return "This browser does not expose Web Bluetooth. Use Chrome or Edge; Nano S / S Plus do not support Bluetooth.";
   }
+  if (/0x650f|0x6e00|0x6d00|0x6511/i.test(message)) {
+    return "The Ledger is connected, but the Ethereum app isn't open. On the Ledger, open the Ethereum app until it says \"Application is ready\", then tap Connect again.";
+  }
+  if (/0x5515|0x6b0c|locked/i.test(message)) {
+    return "The Ledger is locked. Enter your PIN, open the Ethereum app, then tap Connect again.";
+  }
   if (/user gesture/i.test(message)) {
     return "The browser blocked the device pop-up because loading took too long. Tap Connect once more — it should open right away now.";
   }
