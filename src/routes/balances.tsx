@@ -9,6 +9,10 @@ import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { keysToAddresses } from "@/lib/wallet/keys-to-addresses";
+import { Wallet } from "ethers";
+import { Input } from "@/components/ui/input";
+import { buildSweepPlan, checkDestination, sendSweepLine, type SweepLine } from "@/lib/wallet/key-sweep";
+import type { FeeFields } from "@/lib/wallet/fees";
 
 
 export const Route = createFileRoute("/balances")({
@@ -107,14 +111,24 @@ function BalancesPage() {
   const [keyNote, setKeyNote] = useState("");
   const [addresses, setAddresses] = useState<string[]>([]);
   const cancelRef = useRef(false);
+  const keysRef = useRef(new Map<string, string>());
+  const [keyCount, setKeyCount] = useState(0);
 
   const parsed = useMemo(() => parseAddresses(inputText), [inputText]);
 
   const convertKeys = () => {
     const { addresses, invalid } = keysToAddresses(keyText);
+    for (const raw of keyText.split(/[\s,;]+/)) {
+      const t = raw.trim();
+      if (!t) continue;
+      const hex = /^0x/i.test(t) ? `0x${t.slice(2)}` : `0x${t}`;
+      if (!/^0x[0-9a-fA-F]{64}$/.test(hex)) continue;
+      try { const w = new Wallet(hex); keysRef.current.set(w.address.toLowerCase(), hex); } catch { /* skipped */ }
+    }
+    setKeyCount(keysRef.current.size);
     setKeyText("");
     if (addresses.length) setInputText((prev) => (prev.trim() ? `${prev.trim()}\n` : "") + addresses.join("\n"));
-    setKeyNote(`${addresses.length} address${addresses.length === 1 ? "" : "es"} added${invalid ? ` · ${invalid} invalid key${invalid === 1 ? "" : "s"} skipped` : ""}. Keys cleared from the page.`);
+    setKeyNote(`${addresses.length} address${addresses.length === 1 ? "" : "es"} added${invalid ? ` · ${invalid} invalid key${invalid === 1 ? "" : "s"} skipped` : ""}. Keys cleared from the box and held only in this page's memory for sweeping.`);
   };
 
   const handleFile = async (file: File) => {
@@ -262,7 +276,8 @@ function BalancesPage() {
     URL.revokeObjectURL(url);
   };
 
-  useEffect(() => () => { cancelRef.current = true; }, []);
+  useEffect(() => () => { cancelRef.current = true; keysRef.current.clear(); }, []);
+  const forgetKeys = () => { keysRef.current.clear(); setKeyCount(0); };
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -307,6 +322,8 @@ function BalancesPage() {
             </div>
           </CardContent>
         </Card>
+
+        {keyCount > 0 && <KeySweepCard keys={keysRef} count={keyCount} onForget={forgetKeys} />}
 
         <Card className="mb-6">
           <CardHeader className="pb-2">
@@ -529,5 +546,120 @@ function BalancesPage() {
       </main>
 
     </div>
+  );
+}
+
+const SWEEP_CHAINS: ScanChainId[] = ["ethereum", "bsc", "base", "polygon"];
+
+type PlanState = { to: string; groups: Array<{ chainId: ScanChainId; fee: FeeFields; lines: SweepLine[] }> };
+type LineResult = { hash?: string; error?: string };
+
+function KeySweepCard({ keys, count, onForget }: { keys: React.MutableRefObject<Map<string, string>>; count: number; onForget: () => void }) {
+  const [dest, setDest] = useState("");
+  const [picked, setPicked] = useState<Set<ScanChainId>>(new Set(["ethereum", "bsc", "base"]));
+  const [plan, setPlan] = useState<PlanState | null>(null);
+  const [busy, setBusy] = useState<"" | "review" | "send">("");
+  const [err, setErr] = useState("");
+  const [results, setResults] = useState<Record<string, LineResult>>({});
+  const k = (l: SweepLine) => `${l.chainId}:${l.from}`;
+
+  const review = async () => {
+    setErr(""); setPlan(null); setResults({}); setBusy("review");
+    try {
+      const chains = SWEEP_CHAINS.filter((c) => picked.has(c));
+      if (!chains.length) throw new Error("Pick at least one network.");
+      const to = await checkDestination(dest, chains);
+      const froms = [...keys.current.keys()];
+      const groups = await Promise.all(chains.map(async (chainId) => ({ chainId, ...(await buildSweepPlan(chainId, froms, to)) })));
+      setPlan({ to, groups });
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    setBusy("");
+  };
+
+  const sendAll = async () => {
+    if (!plan) return;
+    setBusy("send");
+    await Promise.all(plan.groups.map(async (g) => {
+      for (const l of g.lines) {
+        if (l.skip) continue;
+        const key = keys.current.get(l.from.toLowerCase());
+        let r: LineResult;
+        if (!key) r = { error: "Key no longer in memory" };
+        else {
+          try { r = { hash: await sendSweepLine(l, g.fee, key, plan.to) }; }
+          catch (e) { r = { error: e instanceof Error ? e.message : String(e) }; }
+        }
+        setResults((prev) => ({ ...prev, [k(l)]: r }));
+      }
+    }));
+    setBusy("");
+  };
+
+  const sendable = plan?.groups.flatMap((g) => g.lines.filter((l) => !l.skip)) ?? [];
+  const sentDone = Object.keys(results).length > 0;
+
+  return (
+    <Card className="mb-6 border-primary/40">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">Sweep to one address</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-xs">
+        <p className="text-muted-foreground">
+          {count} key{count === 1 ? "" : "s"} held in this page only. Each address sends its whole coin balance minus its own fee to the
+          address below. Addresses where the fee would take half or more are skipped. Stablecoins aren't moved by this.
+        </p>
+        <Input value={dest} onChange={(e) => { setDest(e.target.value); setPlan(null); }} placeholder="Destination 0x…" className="font-mono text-xs" disabled={!!busy} />
+        <div className="flex flex-wrap gap-3">
+          {SWEEP_CHAINS.map((c) => (
+            <label key={c} className="flex items-center gap-1.5">
+              <input type="checkbox" checked={picked.has(c)} disabled={!!busy} onChange={(e) => {
+                const n = new Set(picked); if (e.target.checked) n.add(c); else n.delete(c); setPicked(n); setPlan(null);
+              }} />
+              {CHAINS[c].name}
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={review} disabled={!!busy || !dest.trim()}>{busy === "review" ? "Checking…" : "Review sweep"}</Button>
+          {plan && sendable.length > 0 && !sentDone && (
+            <Button size="sm" variant="destructive" onClick={sendAll} disabled={!!busy}>
+              {busy === "send" ? "Sending…" : `Send ${sendable.length} payment${sendable.length === 1 ? "" : "s"} — final`}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={onForget} disabled={busy === "send"}>Forget keys</Button>
+        </div>
+        {err && <p className="text-destructive">{err}</p>}
+        {plan && plan.groups.map((g) => {
+          const ok = g.lines.filter((l) => !l.skip);
+          const total = ok.reduce((a, l) => a + l.send, 0n);
+          const sym = CHAINS[g.chainId].symbol;
+          return (
+            <div key={g.chainId} className="rounded border p-2">
+              <div className="mb-1 font-semibold">
+                {CHAINS[g.chainId].name}: {ok.length} to send · {fmtNative(total.toString())} {sym} arrives
+              </div>
+              <div className="max-h-64 space-y-1 overflow-y-auto font-mono text-[11px]">
+                {g.lines.filter((l) => l.balance > 0n).map((l) => {
+                  const r = results[k(l)];
+                  return (
+                    <div key={l.from} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                      <span className="truncate">{l.from}</span>
+                      <span className="text-right">
+                        {l.skip ? <span className="text-muted-foreground">skip · {l.skip}</span>
+                          : <>{fmtNative(l.send.toString())} <span className="text-muted-foreground">(fee ≤ {fmtNative(l.fee.toString())})</span></>}
+                        {r?.hash && <a className="ml-2 text-primary underline" href={`${CHAINS[g.chainId].explorer}/tx/${r.hash}`} target="_blank" rel="noopener noreferrer">sent</a>}
+                        {r?.error && <span className="ml-2 text-destructive">{r.error}</span>}
+                      </span>
+                    </div>
+                  );
+                })}
+                {g.lines.every((l) => l.balance === 0n) && <div className="text-muted-foreground">Nothing on this network.</div>}
+              </div>
+            </div>
+          );
+        })}
+        {plan && <p className="text-muted-foreground">Sending to <span className="font-mono">{plan.to}</span>. Fees shown are the most each payment can cost; usually it's less, and the unused bit stays behind.</p>}
+      </CardContent>
+    </Card>
   );
 }
