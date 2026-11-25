@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { keysToAddresses } from "@/lib/wallet/keys-to-addresses";
 
 
 export const Route = createFileRoute("/balances")({
@@ -102,10 +103,19 @@ function BalancesPage() {
   }));
   const [showAll, setShowAll] = useState(false);
   const [inputText, setInputText] = useState("");
+  const [keyText, setKeyText] = useState("");
+  const [keyNote, setKeyNote] = useState("");
   const [addresses, setAddresses] = useState<string[]>([]);
   const cancelRef = useRef(false);
 
   const parsed = useMemo(() => parseAddresses(inputText), [inputText]);
+
+  const convertKeys = () => {
+    const { addresses, invalid } = keysToAddresses(keyText);
+    setKeyText("");
+    if (addresses.length) setInputText((prev) => (prev.trim() ? `${prev.trim()}\n` : "") + addresses.join("\n"));
+    setKeyNote(`${addresses.length} address${addresses.length === 1 ? "" : "es"} added${invalid ? ` · ${invalid} invalid key${invalid === 1 ? "" : "s"} skipped` : ""}. Keys cleared from the page.`);
+  };
 
   const handleFile = async (file: File) => {
     const text = await file.text();
@@ -266,6 +276,37 @@ function BalancesPage() {
             Base, and Polygon. Native + stablecoin balances via Multicall3.
           </p>
         </header>
+
+        <Card className="mb-6">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Private keys (optional)</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              Paste one private key per line. Each key's address is worked out right here in your browser;
+              keys are never saved or sent anywhere, and are wiped from this box as soon as you press the button.
+            </p>
+            <Textarea
+              value={keyText}
+              onChange={(e) => { setKeyText(e.target.value); setKeyNote(""); }}
+              placeholder="0x… (64 hex characters)"
+              className="min-h-[100px] font-mono text-xs [-webkit-text-security:disc]"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              data-1p-ignore
+              data-lpignore="true"
+              disabled={status === "running"}
+            />
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <Button size="sm" onClick={convertKeys} disabled={status === "running" || !keyText.trim()}>
+                Get addresses from keys
+              </Button>
+              {keyNote && <span>{keyNote}</span>}
+            </div>
+          </CardContent>
+        </Card>
 
         <Card className="mb-6">
           <CardHeader className="pb-2">
