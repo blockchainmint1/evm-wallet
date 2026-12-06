@@ -102,15 +102,51 @@ function canonicalAsset(chainId: number, asset: string) {
   return match && ["USDC", "USDT", "DAI", "WETH"].includes(match.symbol) ? match.symbol : null;
 }
 
-/** Across represents native coins with their curated wrapped contracts. */
+// Wrapped native-coin contracts, pinned by chain id and address (never by symbol).
+export const WRAPPED_NATIVE: Readonly<Record<number, string>> = {
+  1: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2", // WETH on Ethereum
+  56: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c", // WBNB on BNB Smart Chain
+  8453: "0x4200000000000000000000000000000000000006", // WETH on Base
+  137: "0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270", // WPOL on Polygon
+};
+
+/** Across represents native coins with their pinned wrapped contracts. */
 function acrossAsset(chainId: number, requestedAsset: string): string | null {
   if (!isNativeToken(requestedAsset)) return normalizedToken(requestedAsset);
-  const chain = CHAIN_LIST.find((c) => c.chainId === chainId);
-  const wrappedSymbol = chain?.symbol === "ETH" ? "WETH" : chain?.symbol === "BNB" ? "WBNB" : chain?.symbol === "POL" ? "WPOL" : null;
-  return chain?.tokens.find((t) => t.symbol === wrappedSymbol)?.address ?? null;
+  return WRAPPED_NATIVE[chainId] ?? null;
 }
 
-/** Inspect actual calldata via LI.FI's independently allowlisted pure inspector. */
+/**
+ * A reviewed LI.FI route may be signed only while it is this fresh. Approvals
+ * can take minutes; an older route is re-fetched, re-checked and re-reviewed.
+ */
+export const LIFI_QUOTE_MAX_AGE_MS = 3 * 60 * 1000;
+export function isQuoteStale(fetchedAtMs: number, nowMs: number): boolean {
+  return !(nowMs >= fetchedAtMs) || nowMs - fetchedAtMs > LIFI_QUOTE_MAX_AGE_MS;
+}
+
+/**
+ * Read swap calldata inside the wallet from LI.FI's public ABI, without asking
+ * any contract. Mirrors the on-chain inspector so the two can be compared.
+ */
+export function decodeSwapLocally(data: string) {
+  const decoded = swapInterface.parseTransaction({ data });
+  if (!decoded) return null;
+  const swaps: Array<{ sendingAssetId: string; receivingAssetId: string; fromAmount: bigint }> =
+    decoded.name.includes("Single") ? [decoded.args[5]] : Array.from(decoded.args[5]);
+  const first = swaps[0];
+  const last = swaps[swaps.length - 1];
+  if (!first || !last) return null;
+  return {
+    receiver: decoded.args[3] as string,
+    minAmount: decoded.args[4] as bigint,
+    sendingAssetId: first.sendingAssetId,
+    amount: first.fromAmount,
+    receivingAssetId: last.receivingAssetId,
+  };
+}
+
+/** Inspect actual calldata twice: LI.FI's pinned pure inspector and the wallet's own decode must agree. */
 export async function validateQuoteCalldata(q: SafeQuote, intent: QuoteIntent, provider: ContractRunner) {
   validateQuote(q, intent);
   const inspector = new Contract(VERIFICATION, extractionAbi, provider);
@@ -118,11 +154,17 @@ export async function validateQuoteCalldata(q: SafeQuote, intent: QuoteIntent, p
   const facet: string = await diamond.facetAddress(q.transactionRequest.data.slice(0, 10));
   if (intent.fromChainId === intent.toChainId) {
     ensure(equalAddress(facet, SWAP_FACET), "verified swap implementation");
-    ensure(swapInterface.parseTransaction({ data: q.transactionRequest.data }) !== null, "supported swap function");
+    const local = decodeSwapLocally(q.transactionRequest.data);
+    ensure(local !== null, "supported swap function");
     const data = await inspector.extractGenericSwapParameters(q.transactionRequest.data);
     ensure(equalAddress(data.sendingAssetId, normalizedToken(intent.fromToken)) && equalAddress(data.receivingAssetId, normalizedToken(intent.toToken)), "signed swap tokens");
     ensure(data.amount === BigInt(intent.fromAmount) && data.receivingAmount >= BigInt(q.estimate.toAmountMin), "signed swap amounts");
     ensure(equalAddress(data.receiver, intent.toAddress), "signed recipient");
+    // Second, independent reading: the wallet's own decode must say the same.
+    ensure(equalAddress(local.receiver, intent.toAddress), "locally decoded recipient");
+    ensure(equalAddress(local.sendingAssetId, normalizedToken(intent.fromToken)) && equalAddress(local.receivingAssetId, normalizedToken(intent.toToken)), "locally decoded swap tokens");
+    ensure(local.amount === BigInt(intent.fromAmount) && local.minAmount >= BigInt(q.estimate.toAmountMin), "locally decoded swap amounts");
+    ensure(local.minAmount === data.receivingAmount, "calldata checker agreement");
   } else {
     ensure((bridgeFacets[intent.fromChainId] ?? []).some((known) => equalAddress(known, facet)), "verified bridge implementation");
     // Fail closed for routes that perform opaque destination calls.
@@ -136,6 +178,18 @@ export async function validateQuoteCalldata(q: SafeQuote, intent: QuoteIntent, p
     const decoded = bridgeInterface.parseTransaction({ data: q.transactionRequest.data });
     ensure(decoded !== null, "supported bridge function");
     const details = decoded.args[decoded.args.length - 1];
+    // Second, independent reading of the bridge instructions inside the wallet.
+    const localBridge = decoded.args[0];
+    const localHasSwaps = localBridge[8] as boolean;
+    ensure(localHasSwaps === decoded.name.startsWith("swapAndStart"), "locally decoded source swap flag");
+    const firstSwap = localHasSwaps ? decoded.args[1][0] : null;
+    ensure(!localHasSwaps || Boolean(firstSwap), "locally decoded source swap");
+    const localAsset: string = firstSwap ? firstSwap.sendingAssetId : localBridge[4];
+    const localAmount: bigint = firstSwap ? firstSwap.fromAmount : localBridge[6];
+    ensure(equalAddress(localAsset, normalizedToken(intent.fromToken)) && localAmount === BigInt(intent.fromAmount), "locally decoded bridge token or amount");
+    ensure(equalAddress(localBridge[5], intent.toAddress) && localBridge[7] === BigInt(intent.toChainId), "locally decoded bridge recipient or network");
+    ensure(localBridge[9] === false, "locally decoded destination call");
+    ensure(equalAddress(localBridge[4], bridgeData.sendingAssetId) && localBridge[6] === bridgeData.minAmount && localHasSwaps === bridgeData.hasSourceSwaps && equalAddress(localBridge[5], bridgeData.receiver), "calldata checker agreement");
     if (equalAddress(facet, POLYMER_FACET)) {
       ensure(decoded.name.endsWith("PolymerCCTP") && bridgeAsset === "USDC" && canonicalAsset(intent.toChainId, intent.toToken) === "USDC", "CCTP receiving token");
       ensure(details.nonEVMReceiver === ZeroHash && details.solanaReceiverATA === ZeroHash && details.hookData === "0x", "unexpected bridge hook");

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { SafeQuote } from "@/lib/wallet/quote-safety";
 
-export type RouteReview = { quote: SafeQuote; source: string; destination: string; send: string; receiveSymbol: string; receiveDecimals: number; nativeSymbol: string; recipient: string; ledger?: boolean };
+export type RouteReview = { quote: SafeQuote; source: string; destination: string; send: string; receiveSymbol: string; receiveDecimals: number; nativeSymbol: string; recipient: string; ledger?: boolean; refreshed?: boolean };
 
 export function useRouteReview() {
   const [review, setReview] = useState<RouteReview | null>(null);
@@ -17,6 +17,8 @@ export function useRouteReview() {
       <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto">
         <DialogHeader><DialogTitle>Review transaction</DialogTitle><DialogDescription>{review?.source} → {review?.destination}</DialogDescription></DialogHeader>
         {review && <dl className="space-y-3 text-sm">
+          {review.refreshed && <p className="rounded-md border border-destructive/50 p-2 text-xs text-destructive">The route you reviewed got too old while approvals were confirming, so it was refreshed and re-checked. Amounts may have changed—please review again. Any approval already confirmed stays in place if you cancel.</p>}
+          <div><dt className="text-muted-foreground">Provider</dt><dd>LI.FI built this transaction. It runs through LI.FI's contract, a third-party contract that LI.FI can upgrade.</dd></div>
           <div><dt className="text-muted-foreground">Send</dt><dd>{review.send}</dd></div>
           <div><dt className="text-muted-foreground">Expected to receive</dt><dd>{formatUnits(review.quote.estimate.toAmount, review.receiveDecimals)} {review.receiveSymbol}</dd></div>
           <div><dt className="text-muted-foreground">Minimum received</dt><dd>{formatUnits(review.quote.estimate.toAmountMin, review.receiveDecimals)} {review.receiveSymbol}</dd></div>

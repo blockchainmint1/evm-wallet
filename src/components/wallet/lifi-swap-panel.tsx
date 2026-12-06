@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CHAINS, type ChainId, type TokenInfo } from "@/lib/wallet/chains";
 import { getProvider, getNativeBalance, getTokenBalance, sendWalletTransaction } from "@/lib/wallet/rpc";
-import { validateQuoteCalldata, type QuoteIntent } from "@/lib/wallet/quote-safety";
+import { validateQuoteCalldata, type QuoteIntent, isQuoteStale } from "@/lib/wallet/quote-safety";
 import { useRouteReview } from "./lifi-route-review-dialog";
 import { getSwapQuote, NATIVE_TOKEN_ADDRESS, type SwapQuote } from "@/lib/wallet/swap.functions";
 import { connectLedger, ledgerSendRaw } from "@/lib/wallet/ledger";
@@ -160,12 +160,27 @@ export function LifiSwapPanel({
       const intent: QuoteIntent = { fromChainId: chain.chainId, toChainId: chain.chainId, fromToken: assetAddress(fromAsset), toToken: assetAddress(toAsset), fromDecimals: assetDecimals(fromAsset), toDecimals: assetDecimals(toAsset), fromAmount: rawAmount.toString(), fromAddress: from, toAddress: from };
       setStatus("Refreshing and checking route…");
       const freshQuote = await getSwapQuote({ data: { chain: chainId as "ethereum" | "base" | "bsc" | "polygon", ...intent } });
+      let fetchedAt = Date.now();
       await validateQuoteCalldata(freshQuote, intent, provider);
       setQuote(freshQuote);
       setStatus("");
-      if (!await requestReview({ quote: freshQuote, source: chain.name, destination: chain.name, send: `${amount} ${assetSymbol(fromAsset, chain)}`, receiveSymbol: assetSymbol(toAsset, chain), receiveDecimals: assetDecimals(toAsset), nativeSymbol: chain.symbol, recipient: from, ledger: isLedger })) return;
-      // Sign the exact object reviewed; never refresh after consent.
-      const value = BigInt(freshQuote.transactionRequest.value);
+      const reviewDetails = { source: chain.name, destination: chain.name, send: `${amount} ${assetSymbol(fromAsset, chain)}`, receiveSymbol: assetSymbol(toAsset, chain), receiveDecimals: assetDecimals(toAsset), nativeSymbol: chain.symbol, recipient: from, ledger: isLedger };
+      if (!await requestReview({ quote: freshQuote, ...reviewDetails })) return;
+      // Sign only the exact object reviewed. If it aged out (slow approvals),
+      // fetch again, re-check and ask for a new review — never silently.
+      const reviewedForSigning = async () => {
+        let active = freshQuote;
+        while (isQuoteStale(fetchedAt, Date.now())) {
+          setStatus("Route got old — refreshing and checking again…");
+          active = await getSwapQuote({ data: { chain: chainId as "ethereum" | "base" | "bsc" | "polygon", ...intent } });
+          fetchedAt = Date.now();
+          await validateQuoteCalldata(active, intent, provider);
+          setQuote(active);
+          setStatus("");
+          if (!await requestReview({ quote: active, ...reviewDetails, refreshed: true })) return null;
+        }
+        return active;
+      };
 
       if (ledgerIndex !== null) {
         // Approval on Ledger (if needed).
@@ -200,14 +215,17 @@ export function LifiSwapPanel({
           }
         }
 
+        const finalQuote = await reviewedForSigning();
+        if (!finalQuote) return;
+        const value = BigInt(finalQuote.transactionRequest.value);
         setStatus("Connecting to Ledger for swap…");
         const { eth } = await connectLedger();
         setStatus("Confirm swap on device…");
         const tx = await ledgerSendRaw({
           eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId,
-          to: freshQuote.transactionRequest.to,
+          to: finalQuote.transactionRequest.to,
           value,
-          data: freshQuote.transactionRequest.data,
+          data: finalQuote.transactionRequest.data,
         });
         toast.success("Broadcast: " + tx.hash.slice(0, 12) + "…");
         showTxSuccess({ hash: tx.hash, chainId, title: "Swap broadcast" });
@@ -233,10 +251,13 @@ export function LifiSwapPanel({
 
         }
 
+        const finalQuote = await reviewedForSigning();
+        if (!finalQuote) return;
+        const value = BigInt(finalQuote.transactionRequest.value);
         setStatus("Broadcasting swap…");
         const tx = await sendReviewedTransaction( {
-          to: freshQuote.transactionRequest.to,
-          data: freshQuote.transactionRequest.data,
+          to: finalQuote.transactionRequest.to,
+          data: finalQuote.transactionRequest.data,
           value,
         });
         toast.success("Broadcast: " + tx.hash.slice(0, 12) + "…");

@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CHAINS, type ChainId, type TokenInfo } from "@/lib/wallet/chains";
 import { getProvider, getNativeBalance, getTokenBalance, sendWalletTransaction } from "@/lib/wallet/rpc";
-import { validateQuoteCalldata, type QuoteIntent } from "@/lib/wallet/quote-safety";
+import { validateQuoteCalldata, type QuoteIntent, isQuoteStale } from "@/lib/wallet/quote-safety";
 import { useRouteReview } from "./lifi-route-review-dialog";
 import {
   getBridgeQuote,
@@ -180,7 +180,7 @@ export function LifiBridgePanel({
       // LI.FI bridge quotes (esp. Polymer routes) expire quickly — re-quote at
       // send time so we never sign a stale calldata payload that reverts on-chain.
       setStatus("Refreshing route…");
-      const freshQuote = await getBridgeQuote({
+      const fetchRoute = () => getBridgeQuote({
         data: {
           fromChain, toChain,
           fromToken: addr(fromAsset),
@@ -191,14 +191,31 @@ export function LifiBridgePanel({
           fromDecimals: dec(fromAsset), toDecimals: dec(toAsset),
         },
       });
+      const freshQuote = await fetchRoute();
+      let fetchedAt = Date.now();
       setQuote(freshQuote);
       setStatus("");
 
       const provider = getProvider(fromChain);
       const intent: QuoteIntent = { fromChainId: CHAINS[fromChain].chainId, toChainId: CHAINS[toChain].chainId, fromToken: addr(fromAsset), toToken: addr(toAsset), fromDecimals: dec(fromAsset), toDecimals: dec(toAsset), fromAmount: rawAmount.toString(), fromAddress: from, toAddress: recipient.trim() };
       await validateQuoteCalldata(freshQuote, intent, provider);
-      if (!await requestReview({ quote: freshQuote, source: CHAINS[fromChain].name, destination: CHAINS[toChain].name, send: `${amount} ${sym(fromAsset, fromChain)}`, receiveSymbol: sym(toAsset, toChain), receiveDecimals: dec(toAsset), nativeSymbol: CHAINS[fromChain].symbol, recipient: recipient.trim(), ledger: isLedger })) return;
-      const value = BigInt(freshQuote.transactionRequest.value ?? "0x0");
+      const reviewDetails = { source: CHAINS[fromChain].name, destination: CHAINS[toChain].name, send: `${amount} ${sym(fromAsset, fromChain)}`, receiveSymbol: sym(toAsset, toChain), receiveDecimals: dec(toAsset), nativeSymbol: CHAINS[fromChain].symbol, recipient: recipient.trim(), ledger: isLedger };
+      if (!await requestReview({ quote: freshQuote, ...reviewDetails })) return;
+      // Sign only the exact object reviewed. If it aged out (slow approvals),
+      // fetch again, re-check and ask for a new review — never silently.
+      const reviewedForSigning = async () => {
+        let active = freshQuote;
+        while (isQuoteStale(fetchedAt, Date.now())) {
+          setStatus("Route got old — refreshing and checking again…");
+          active = await fetchRoute();
+          fetchedAt = Date.now();
+          await validateQuoteCalldata(active, intent, provider);
+          setQuote(active);
+          setStatus("");
+          if (!await requestReview({ quote: active, ...reviewDetails, refreshed: true })) return null;
+        }
+        return active;
+      };
       let hash: string;
 
       if (ledgerIndex !== null) {
@@ -231,14 +248,17 @@ export function LifiBridgePanel({
           }
 
         }
+        const finalQuote = await reviewedForSigning();
+        if (!finalQuote) return;
+        const value = BigInt(finalQuote.transactionRequest.value);
         setStatus("Connecting to Ledger for bridge…");
         const { eth } = await connectLedger();
         setStatus("Confirm bridge on device…");
         const tx = await ledgerSendRaw({
           eth, index: ledgerIndex, accountIndex: ledgerAccountIndex, from, chainId: fromChain,
-          to: freshQuote.transactionRequest.to,
+          to: finalQuote.transactionRequest.to,
           value,
-          data: freshQuote.transactionRequest.data,
+          data: finalQuote.transactionRequest.data,
         });
         hash = tx.hash;
       } else {
@@ -260,10 +280,13 @@ export function LifiBridgePanel({
           }
 
         }
+        const finalQuote = await reviewedForSigning();
+        if (!finalQuote) return;
+        const value = BigInt(finalQuote.transactionRequest.value);
         setStatus("Broadcasting bridge transaction…");
         const tx = await sendReviewedTransaction( {
-          to: freshQuote.transactionRequest.to,
-          data: freshQuote.transactionRequest.data,
+          to: finalQuote.transactionRequest.to,
+          data: finalQuote.transactionRequest.data,
           value,
         });
         hash = tx.hash;

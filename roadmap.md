@@ -85,3 +85,4 @@ Hardware signing and funded on-chain completion cannot be exercised without the 
 - [x] Vault team built `sweep-batch` (APK 0.1.202611171732, 442 tests); the website APK swap still waits on the owner's device checklist
 - [x] Wallet-side batch sweep in v1.15.0 preview: capability-gated, older Vaults keep one-at-a-time; 148 tests pass
 - [ ] Funded phone round trip with the batch sweep (needs the owner's Vault phone and small balances)
+- [x] v1.16.1: reviewer LI.FI packet points P1/P3/P4 fixed and P2 notice added; 184 tests pass. Open: server request limit (P5), funded swap/bridge, auditor code review.

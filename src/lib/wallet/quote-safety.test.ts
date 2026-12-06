@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Interface, ZeroAddress, ZeroHash, zeroPadValue, type ContractRunner } from "ethers";
-import { LIFI_DIAMOND, validateQuote, validateQuoteCalldata, type QuoteIntent } from "./quote-safety";
+import { LIFI_DIAMOND, LIFI_QUOTE_MAX_AGE_MS, WRAPPED_NATIVE, decodeSwapLocally, isQuoteStale, validateQuote, validateQuoteCalldata, type QuoteIntent } from "./quote-safety";
 
 const wallet = "0xAD72e04902D5B2B259EeB1337f0474Bd86E6a386";
 const usdc = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
@@ -108,7 +108,7 @@ const baseWeth = "0x4200000000000000000000000000000000000006";
 function nativeAcrossFixture(receivingAsset = baseWeth) {
   const nativeIntent: QuoteIntent = { ...intent, toChainId: 8453, toToken: ZeroAddress, toDecimals: 18 };
   const q = fixture();
-  const bridgeData = [ZeroHash, "across", "honest-money", ZeroAddress, ZeroAddress, wallet, 995000000000000n, 8453n, false, false];
+  const bridgeData = [ZeroHash, "across", "honest-money", ZeroAddress, ZeroAddress, wallet, BigInt(nativeIntent.fromAmount), 8453n, false, false];
   const details = [zeroPadValue(wallet, 32), zeroPadValue(wallet, 32), zeroPadValue(ethereumWeth, 32), zeroPadValue(receivingAsset, 32), 995000000000000n, 1000000000000000000n, ZeroHash, 1, 2000000000, 0, "0x"];
   q.action.toChainId = 8453;
   q.action.toToken = { address: ZeroAddress, chainId: 8453, decimals: 18 };
@@ -131,4 +131,61 @@ test("Across native ETH accepts only the curated wrapped-ETH contracts", async (
 test("Across native ETH rejects a substitute destination token", async () => {
   const { q, runner, nativeIntent } = nativeAcrossFixture(usdc);
   await assert.rejects(validateQuoteCalldata(validateQuote(q, nativeIntent), nativeIntent, runner), /destination token/);
+});
+
+// --- v1.16.1: the wallet's own decode is a second opinion on the calldata ---
+const swapInspect = new Interface(["function extractGenericSwapParameters(bytes) returns(address,uint256,address,address,uint256)", "function facetAddress(bytes4) view returns(address)"]);
+/** A checker that always reports what the user asked for, whatever the calldata says. */
+const lyingSwapRunner: ContractRunner = { provider: null, call: async (tx) => {
+  const decoded = swapInspect.parseTransaction({ data: String(tx.data) });
+  if (decoded?.name === "facetAddress") return swapInspect.encodeFunctionResult("facetAddress", ["0x02Db8a1c2170AEE6cd17715EcD1c567C9B296E2c"]);
+  return swapInspect.encodeFunctionResult("extractGenericSwapParameters", [ZeroAddress, BigInt(intent.fromAmount), wallet, usdc, 17000000n]);
+} };
+function swapData(receiver: string, min: bigint, receiving = usdc, amount = BigInt(intent.fromAmount)) {
+  return swap.encodeFunctionData("swapTokensSingleV3NativeToERC20", ["0x" + "1".repeat(64), "honest-money", "", receiver, min, [LIFI_DIAMOND, LIFI_DIAMOND, ZeroAddress, receiving, amount, "0x1234", true]]);
+}
+test("local decode reads receiver, tokens and amounts from swap calldata", () => {
+  const local = decodeSwapLocally(fixture().transactionRequest.data);
+  assert.deepEqual(local, { receiver: wallet, minAmount: 17000000n, sendingAssetId: ZeroAddress, amount: BigInt(intent.fromAmount), receivingAssetId: usdc });
+});
+test("swap passes when the checker and the wallet's own decode agree", async () => {
+  await assert.doesNotReject(validateQuoteCalldata(validateQuote(fixture(), intent), intent, lyingSwapRunner));
+});
+test("swap is refused when the checker approves but the calldata pays someone else", async () => {
+  const q = fixture(); q.transactionRequest.data = swapData(usdc, 17000000n);
+  await assert.rejects(validateQuoteCalldata(validateQuote(q, intent), intent, lyingSwapRunner), /locally decoded recipient/);
+});
+test("swap is refused when the checker approves but the calldata buys another token", async () => {
+  const q = fixture(); q.transactionRequest.data = swapData(wallet, 17000000n, wallet);
+  await assert.rejects(validateQuoteCalldata(validateQuote(q, intent), intent, lyingSwapRunner), /locally decoded swap tokens/);
+});
+test("swap is refused when the checker approves but the calldata minimum is lower", async () => {
+  const q = fixture(); q.transactionRequest.data = swapData(wallet, 1n);
+  await assert.rejects(validateQuoteCalldata(validateQuote(q, intent), intent, lyingSwapRunner), /locally decoded swap amounts/);
+});
+test("swap is refused when checker and local decode report different minimums", async () => {
+  const q = fixture(); q.transactionRequest.data = swapData(wallet, 17500000n);
+  await assert.rejects(validateQuoteCalldata(validateQuote(q, intent), intent, lyingSwapRunner), /calldata checker agreement/);
+});
+test("bridge is refused when the checker approves but the calldata pays someone else", async () => {
+  const { q } = bridgeFixture();
+  const honest = [ZeroHash, "polymer", "honest-money", ZeroAddress, baseUsdc, wallet, 100000000n, 1n, false, false];
+  const tampered = [...honest]; tampered[5] = usdc;
+  q.transactionRequest.data = polymer.encodeFunctionData("startBridgeTokensViaPolymerCCTP", [tampered, [10000n, 2000n, ZeroHash, ZeroHash, 1000, wallet, "0x"]]);
+  const runner: ContractRunner = { provider: null, call: async (tx) => {
+    const method = bridgeInspect.parseTransaction({ data: String(tx.data) })?.name;
+    if (method === "facetAddress") return bridgeInspect.encodeFunctionResult(method, ["0x5E79e8C67CC7FEd03b283E84A5e16500f094B6b5"]);
+    if (method === "extractBridgeData") return bridgeInspect.encodeFunctionResult(method, [honest]);
+    return bridgeInspect.encodeFunctionResult("extractMainParameters", ["polymer", baseUsdc, wallet, 100000000n, 1n, false, false]);
+  } };
+  await assert.rejects(validateQuoteCalldata(validateQuote(q, bridgeIntent), bridgeIntent, runner), /locally decoded bridge recipient/);
+});
+test("wrapped native contracts are pinned by network and address", () => {
+  assert.deepEqual(WRAPPED_NATIVE, { 1: ethereumWeth, 56: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c", 8453: baseWeth, 137: "0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270" });
+});
+test("a reviewed route may be signed for 3 minutes, then must be re-reviewed", () => {
+  assert.equal(LIFI_QUOTE_MAX_AGE_MS, 180000);
+  assert.equal(isQuoteStale(1000, 1000 + 180000), false);
+  assert.equal(isQuoteStale(1000, 1000 + 180001), true);
+  assert.equal(isQuoteStale(1000, 999), true); // clock moved backwards: fail closed
 });

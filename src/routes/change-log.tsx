@@ -12,6 +12,17 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.16.1",
+    date: "2026-12-06",
+    changes: [
+      "LI.FI swaps and bridges are now read twice before review: by LI.FI's pinned checker and by the wallet's own decode, and refused if the two disagree",
+      "If a reviewed LI.FI route is more than 3 minutes old when it is about to be signed (for example after slow approvals), it is refreshed, re-checked and shown for review again",
+      "The LI.FI review screen now names the provider and says the transaction runs through a third-party contract that LI.FI can upgrade",
+      "Wrapped native-coin contracts for Across bridges are pinned by network and address",
+      "Preview only: no funded swap or bridge was sent, and independent audit remains required before publishing",
+    ],
+  },
+  {
     version: "v1.16.0",
     date: "2026-12-06",
     changes: [
