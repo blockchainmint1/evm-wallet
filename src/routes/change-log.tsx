@@ -12,6 +12,17 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.16.0",
+    date: "2026-12-06",
+    changes: [
+      "LI.FI is back as a provider choice for Swap and Bridge, alongside THORChain; LI.FI is selected by default",
+      "LI.FI restores swaps and bridging on Polygon and supports the wallet's curated tokens on Ethereum, Base, BNB Smart Chain, and Polygon",
+      "Every LI.FI route is refreshed and checked before review, including its contracts, coins, amounts, recipient and actual transaction instructions",
+      "Native-coin Across bridges accept only the curated wrapped-coin contracts; substitute tokens and unexpected bridge calls are refused",
+      "Preview only: no funded swap or bridge was sent, and independent audit remains required before publishing",
+    ],
+  },
+  {
     version: "v1.15.2",
     date: "2026-11-19",
     changes: [

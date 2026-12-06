@@ -1,5 +1,11 @@
 # Focused wallet safety release
 
+## LI.FI alongside THORChain
+- [x] Restore reviewed LI.FI Swap and Bridge with route/calldata verification and exact approvals.
+- [x] Add a provider choice, keep THORChain available, and restore Polygon through LI.FI only.
+- [x] Test live quotes and desktop/mobile flows; update disclosures and prepare an auditor handoff.
+- [ ] Independent review plus a small funded swap/bridge before publishing (requires auditor and owner's authorized funds/device).
+
 ## Vault bulk top-ups
 - [x] Apply approved B1–B3 fixes; 122 tests pass, 50-recipient signing and fee-shortfall QR verified; supply complete source and missing v1.13.3 diff.
 - [x] Connect capability-gated native Disperse top-ups, preserving legacy and unsupported-chain transfers.

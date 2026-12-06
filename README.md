@@ -25,8 +25,8 @@ HME spans:
 - **Hardware signing.** Full Ledger support over USB and Bluetooth, with on-device confirmation for every payment.
 - **HME Vault pairing.** Pair an offline phone running the HME Vault app by QR code, scan its addresses for hidden funds, and sign sends, sweeps, and bulk gas top-ups entirely over animated QR codes — the Vault phone never touches the internet.
 - **Scan & Sweep.** Derivation-path scanning finds forgotten balances across your accounts, then sweeps them — tokens first, coins after — with smart gas top-ups, including one-signature bulk funding via the pinned Disperse contract.
-- **Swaps & bridges.** Native cross-chain swaps and bridges over THORChain on Ethereum, Base, and BNB Smart Chain, with pinned routers, two-server vault confirmation, and review-before-sign on every quote.
-- **Four networks.** Ethereum, Base, BNB Smart Chain, and Zero Chill (ZCU).
+- **Swaps & bridges.** Choose LI.FI or THORChain on Ethereum, Base, and BNB Smart Chain; LI.FI also supports Polygon. Every route is checked and reviewed before signing.
+- **Five networks.** Ethereum, Base, BNB Smart Chain, Polygon, and Zero Chill (ZCU).
 
 ## Safety first
 

@@ -7,7 +7,7 @@ export const Route = createFileRoute("/privacy")({
     links: [{ rel: "canonical", href: "https://evm.honest.money/privacy" }],
     meta: [
       { title: "Privacy — EVM Wallet" },
-      { name: "description", content: "How EVM Wallet protects local keys and uses hosted RPC connections, THORChain, and visitor analytics." },
+      { name: "description", content: "How EVM Wallet protects local keys and uses hosted RPC connections, LI.FI, THORChain, and visitor analytics." },
       { property: "og:title", content: "Privacy — EVM Wallet" },
       { property: "og:url", content: "https://evm.honest.money/privacy" },
       { property: "og:description", content: "Local key storage, hosted network connections, swap services, and visitor analytics." },
@@ -25,7 +25,7 @@ function PrivacyPage() {
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-16">
         <h1 className="font-mono text-3xl font-bold tracking-tight md:text-5xl">Privacy</h1>
         <p className="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-          Last updated: November 15, 2026
+          Last updated: December 6, 2026
         </p>
 
         <section className="mt-10 space-y-6 text-sm leading-relaxed text-muted-foreground">
@@ -57,8 +57,9 @@ function PrivacyPage() {
               Hosting infrastructure can process your IP address and request details. Upstream providers
               receive queried public addresses and signed transactions through the relay, not your secret keys.
               The relay does not explicitly forward your browser’s IP address to these providers.
-              Swap and bridge requests send public wallet addresses, networks, coins, and amounts to public
-              THORChain servers (Liquify, IBS, Rorcual, and THORChain's own) through our hosted service. Signed transactions become visible on public blockchains.
+              Swap and bridge requests send public wallet addresses, networks, coins, and amounts through our hosted service
+              to public THORChain servers (Liquify, IBS, Rorcual, and THORChain's own) or to LI.FI, depending on your provider selection.
+              LI.FI routes may use the third-party exchange or bridge named on the review screen. Signed transactions become visible on public blockchains.
               Provider and hosting log retention is not verified by this policy.
             </p>
           </div>
