@@ -12,6 +12,15 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.16.3",
+    date: "2026-12-07",
+    changes: [
+      "Fixed a \"server response 400 … Invalid or unsupported wallet RPC request\" error that could appear while waiting for an approval or payment to confirm. The wallet's request filter was refusing one read-only block lookup that the confirmation wait sometimes needs",
+      "The filter change only widens one read-only lookup (a block with its transactions); signing, sending, fees and the list of allowed request types are otherwise unchanged",
+      "If you saw this error during a swap or bridge, your approval may already have confirmed: check the explorer, then press Review again",
+    ],
+  },
+  {
     version: "v1.16.2",
     date: "2026-12-07",
     changes: [

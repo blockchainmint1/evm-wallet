@@ -95,3 +95,7 @@ Hardware signing and funded on-chain completion cannot be exercised without the 
 - [ ] Excluding the scanner page from visitor/error reporting: hosting has no per-page switch; only site-wide settings exist (owner decision)
 - [ ] Server request limit (P5), funded LI.FI swap/bridge incl. token approval and an aged route, funded key sweep, auditor sign-off
 - [x] Owner decision (2026-12-07): visitor analytics and click tracking turned off site-wide, per auditor recommendation; privacy page updated
+
+## Confirmation-wait error (v1.16.3)
+- [x] Request filter accepts the full-block lookup used while waiting for a confirmation
+- [ ] Owner: retry a small token bridge on the live site after v1.16.3 is published

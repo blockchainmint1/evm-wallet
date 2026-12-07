@@ -18,3 +18,9 @@ test("cross-origin requests are blocked", async () => {
 test("streamed requests are size bounded even without content-length", async () => {
   await assert.rejects(readWalletRpcRequest(new Request("https://evm.honest.money/api/public/rpc/eth-mainnet", { method: "POST", headers: { "content-type": "application/json" }, body: " ".repeat(MAX_RPC_BYTES + 1) })), /too large/);
 });
+test("confirmation waits may read a block with its transactions", () => {
+  assert.doesNotThrow(() => validateRpcPayload(rpc("eth_getBlockByNumber", ["0x1959041", true])));
+  assert.doesNotThrow(() => validateRpcPayload(rpc("eth_getBlockByNumber", ["latest", false])));
+  assert.throws(() => validateRpcPayload(rpc("eth_getBlockByNumber", ["latest", "true"])));
+  assert.throws(() => validateRpcPayload(rpc("eth_getBlockByNumber", ["latest", true, {}])));
+});

@@ -20,7 +20,9 @@ const params: Record<string, z.ZodTypeAny> = {
   eth_getCode: z.tuple([address, block]),
   eth_call: z.tuple([call, block]),
   eth_estimateGas: z.union([z.tuple([call]), z.tuple([call, block])]),
-  eth_getBlockByNumber: z.tuple([block, z.literal(false)]),
+  // true is needed: while waiting for a confirmation the wallet library looks through full blocks
+  // when the node reports the payment number used but has not indexed the payment yet.
+  eth_getBlockByNumber: z.tuple([block, z.boolean()]),
   eth_getTransactionByHash: z.tuple([z.string().regex(/^0x[a-fA-F0-9]{64}$/)]),
   eth_getTransactionReceipt: z.tuple([z.string().regex(/^0x[a-fA-F0-9]{64}$/)]),
   eth_sendRawTransaction: z.tuple([hex.min(4)]),
