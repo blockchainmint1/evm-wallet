@@ -193,7 +193,8 @@ export async function validateQuoteCalldata(q: SafeQuote, intent: QuoteIntent, p
     if (equalAddress(facet, POLYMER_FACET)) {
       ensure(decoded.name.endsWith("PolymerCCTP") && bridgeAsset === "USDC" && canonicalAsset(intent.toChainId, intent.toToken) === "USDC", "CCTP receiving token");
       ensure(details.nonEVMReceiver === ZeroHash && details.solanaReceiverATA === ZeroHash && details.hookData === "0x", "unexpected bridge hook");
-      if (bridgeData.hasSourceSwaps) ensure(equalAddress(details.refundRecipient, intent.fromAddress), "bridge refund wallet");
+      // A failed CCTP transfer refunds here, so it must be the sender on every route.
+      ensure(equalAddress(details.refundRecipient, intent.fromAddress), "bridge refund wallet");
       const guaranteed = BigInt(bridgeData.minAmount) - BigInt(details.polymerTokenFee) - BigInt(details.maxCCTPFee);
       ensure(guaranteed > 0n, "signed bridge minimum");
       // CCTP quotes estimate actual fees; review the conservative maximum-fee floor.

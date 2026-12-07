@@ -23,7 +23,9 @@ fi
 bun -e '
   const fs = require("fs");
   const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-  delete pkg.dependencies["@lovable.dev/vite-tanstack-config"];
+  for (const section of ["dependencies", "devDependencies", "optionalDependencies"]) {
+    if (pkg[section]) delete pkg[section]["@lovable.dev/vite-tanstack-config"];
+  }
   fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
 '
 

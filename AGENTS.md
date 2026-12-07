@@ -18,4 +18,6 @@
 
 - Idle auto-lock extends to a fixed longer cap only while a Vault request is pending; hidden-tab and page-exit locks never pause, so long phone reviews survive without leaving an unattended wallet open indefinitely.
 - Vault plain-coin intents use fixed 21,000 gas, so the wallet refuses recipients with contract code before reserving a nonce; a reverted transfer would still cost fees.
-- Pasted-key sweeps keep keys only in page memory (cleared on Forget or leaving), refuse contract destinations, skip addresses whose max fee is half or more of the balance, and re-check live balance before signing once; dust must not be burned on fees or sent where a plain payment can fail.
+- Pasted-key sweeps keep keys only in page memory (cleared on Forget, leaving, the idle and hidden-tab intervals, and wallet lock), confirm in a review dialog, refuse contract destinations, skip addresses whose max fee is half or more of the balance, and re-check live balance before signing once; dust must not be burned on fees or sent where a plain payment can fail.
+- Every auditor handoff lists the full `git diff --stat` for its commit range and names anything outside the stated scope; an undisclosed feature must never ride along unreviewed.
+- LI.FI native-coin bridges refuse recipients with contract code, and CCTP refund recipients must equal the sender on every route; refunds and wrapped deliveries must not land where the user cannot use them.

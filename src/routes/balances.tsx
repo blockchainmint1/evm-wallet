@@ -13,6 +13,12 @@ import { Wallet } from "ethers";
 import { Input } from "@/components/ui/input";
 import { buildSweepPlan, checkDestination, sendSweepLine, type SweepLine } from "@/lib/wallet/key-sweep";
 import type { FeeFields } from "@/lib/wallet/fees";
+import { watchKeyExpiry } from "@/lib/wallet/key-expiry";
+import { useWalletStore } from "@/lib/wallet/store";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 
 export const Route = createFileRoute("/balances")({
@@ -278,6 +284,17 @@ function BalancesPage() {
 
   useEffect(() => () => { cancelRef.current = true; keysRef.current.clear(); }, []);
   const forgetKeys = () => { keysRef.current.clear(); setKeyCount(0); };
+  // Held keys follow the wallet's locks: idle, hidden tab, page exit, wallet lock.
+  useEffect(() => {
+    if (keyCount === 0) return;
+    const expire = () => {
+      keysRef.current.clear(); setKeyCount(0);
+      setKeyNote("Keys were forgotten automatically (inactive, tab hidden, or wallet locked). Paste them again to continue.");
+    };
+    return watchKeyExpiry(window, document,
+      (forget) => useWalletStore.subscribe((now, before) => { if (before.secret && !now.secret) forget(); }),
+      expire);
+  }, [keyCount]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -297,6 +314,13 @@ function BalancesPage() {
             <CardTitle className="text-sm">Private keys (optional)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
+            <p className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+              Pasting a private key into a web page is risky. Anything malicious running in this tab could exfiltrate it.
+              Only import small-balance keys here — use a hardware wallet for anything real.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Keys are forgotten after 5 minutes without activity, 2 minutes with this tab hidden, or when the wallet locks.
+            </p>
             <p className="text-xs text-muted-foreground">
               Paste one private key per line. Each key's address is worked out right here in your browser;
               keys are never saved or sent anywhere, and are wiped from this box as soon as you press the button.
@@ -561,6 +585,7 @@ function KeySweepCard({ keys, count, onForget }: { keys: React.MutableRefObject<
   const [busy, setBusy] = useState<"" | "review" | "send">("");
   const [err, setErr] = useState("");
   const [results, setResults] = useState<Record<string, LineResult>>({});
+  const [confirming, setConfirming] = useState(false);
   const k = (l: SweepLine) => `${l.chainId}:${l.from}`;
 
   const review = async () => {
@@ -622,13 +647,52 @@ function KeySweepCard({ keys, count, onForget }: { keys: React.MutableRefObject<
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={review} disabled={!!busy || !dest.trim()}>{busy === "review" ? "Checking…" : "Review sweep"}</Button>
           {plan && sendable.length > 0 && !sentDone && (
-            <Button size="sm" variant="destructive" onClick={sendAll} disabled={!!busy}>
-              {busy === "send" ? "Sending…" : `Send ${sendable.length} payment${sendable.length === 1 ? "" : "s"} — final`}
+            <Button size="sm" variant="destructive" onClick={() => setConfirming(true)} disabled={!!busy}>
+              {busy === "send" ? "Sending…" : `Send ${sendable.length} payment${sendable.length === 1 ? "" : "s"}…`}
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={onForget} disabled={busy === "send"}>Forget keys</Button>
         </div>
         {err && <p className="text-destructive">{err}</p>}
+        <AlertDialog open={confirming && !!plan} onOpenChange={setConfirming}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Send {sendable.length} payment{sendable.length === 1 ? "" : "s"}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Each payment is signed and sent as soon as you confirm. Sent payments cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {plan && (
+              <div className="space-y-3 text-sm">
+                <div>
+                  <div className="text-xs uppercase tracking-widest text-muted-foreground">Destination</div>
+                  <div className="break-all font-mono text-xs" data-testid="key-sweep-destination">{plan.to}</div>
+                </div>
+                <div className="space-y-1">
+                  {plan.groups.map((g) => {
+                    const ok = g.lines.filter((l) => !l.skip);
+                    if (!ok.length) return null;
+                    const total = ok.reduce((a, l) => a + l.send, 0n);
+                    const fees = ok.reduce((a, l) => a + l.fee, 0n);
+                    const sym = CHAINS[g.chainId].symbol;
+                    return (
+                      <div key={g.chainId} className="rounded border p-2 text-xs">
+                        <div className="font-semibold">{CHAINS[g.chainId].name}: {ok.length} payment{ok.length === 1 ? "" : "s"}</div>
+                        <div className="font-mono">{fmtNative(total.toString())} {sym} arrives · fees up to {formatUnits(fees, 18)} {sym}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={() => { setConfirming(false); void sendAll(); }}>
+                Send {sendable.length} payment{sendable.length === 1 ? "" : "s"} — final
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         {plan && plan.groups.map((g) => {
           const ok = g.lines.filter((l) => !l.skip);
           const total = ok.reduce((a, l) => a + l.send, 0n);

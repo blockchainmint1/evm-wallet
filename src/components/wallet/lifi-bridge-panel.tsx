@@ -21,6 +21,7 @@ import {
 } from "@/lib/wallet/swap.functions";
 import { connectLedger, ledgerSendRaw } from "@/lib/wallet/ledger";
 import { safeExplorerTransactionLink } from "@/lib/wallet/explorer-link";
+import { assertNativeBridgeRecipient } from "@/lib/wallet/recipient-check";
 
 type BridgeChain = "ethereum" | "base" | "bsc" | "polygon";
 const BRIDGE_CHAINS: BridgeChain[] = ["ethereum", "base", "bsc", "polygon"];
@@ -179,6 +180,10 @@ export function LifiBridgePanel({
     try {
       // LI.FI bridge quotes (esp. Polymer routes) expire quickly — re-quote at
       // send time so we never sign a stale calldata payload that reverts on-chain.
+      if (toAsset.kind === "native") {
+        setStatus("Checking recipient…");
+        assertNativeBridgeRecipient(await getProvider(toChain).getCode(recipient.trim()), CHAINS[toChain].name);
+      }
       setStatus("Refreshing route…");
       const fetchRoute = () => getBridgeQuote({
         data: {

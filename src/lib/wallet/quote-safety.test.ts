@@ -189,3 +189,11 @@ test("a reviewed route may be signed for 3 minutes, then must be re-reviewed", (
   assert.equal(isQuoteStale(1000, 1000 + 180001), true);
   assert.equal(isQuoteStale(1000, 999), true); // clock moved backwards: fail closed
 });
+
+// --- v1.16.2: the CCTP refund wallet is checked on every Polymer route ---
+test("plain CCTP bridge is refused when the refund goes to someone else", async () => {
+  const { q, runner } = bridgeFixture();
+  const bridgeData = [ZeroHash, "polymer", "honest-money", ZeroAddress, baseUsdc, wallet, 100000000n, 1n, false, false];
+  q.transactionRequest.data = polymer.encodeFunctionData("startBridgeTokensViaPolymerCCTP", [bridgeData, [10000n, 2000n, ZeroHash, ZeroHash, 1000, usdc, "0x"]]);
+  await assert.rejects(validateQuoteCalldata(validateQuote(q, bridgeIntent), bridgeIntent, runner), /bridge refund wallet/);
+});

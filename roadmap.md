@@ -86,3 +86,11 @@ Hardware signing and funded on-chain completion cannot be exercised without the 
 - [x] Wallet-side batch sweep in v1.15.0 preview: capability-gated, older Vaults keep one-at-a-time; 148 tests pass
 - [ ] Funded phone round trip with the batch sweep (needs the owner's Vault phone and small balances)
 - [x] v1.16.1: reviewer LI.FI packet points P1/P3/P4 fixed and P2 notice added; 184 tests pass. Open: server request limit (P5), funded swap/bridge, auditor code review.
+
+## Pasted-key sweep and v1.16.1 audit (v1.16.2)
+- [x] Pasted-key scan and native-coin sweep on the balance scanner (built before v1.16.0; disclosed late, in v1.16.2)
+- [x] Forget pasted keys on idle, hidden tab, page exit and wallet lock; import-page warning above the box; review pop-up before sending
+- [x] L1 CCTP refund wallet checked on every route; L3 native-coin bridge refuses contract recipients
+- [x] Public install script removes the private helper from devDependencies
+- [ ] Excluding the scanner page from visitor/error reporting: hosting has no per-page switch; only site-wide settings exist (owner decision)
+- [ ] Server request limit (P5), funded LI.FI swap/bridge incl. token approval and an aged route, funded key sweep, auditor sign-off

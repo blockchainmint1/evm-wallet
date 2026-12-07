@@ -12,6 +12,20 @@ type ChangelogEntry = {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    version: "v1.16.2",
+    date: "2026-12-07",
+    changes: [
+      "Disclosure: since v1.16.0 the bulk balance scanner has a private-key box and a sweep. Pasted keys are turned into addresses in the browser, held only in page memory, and can send each address's coin balance (minus its fee) to one destination. This was missing from the v1.16.0 and v1.16.1 notes",
+      "Pasted keys are now forgotten after 5 minutes without activity, 2 minutes with the tab hidden, on leaving the page, and whenever the wallet locks",
+      "The private-key box now carries the same risk warning as the import page",
+      "The pasted-key sweep now asks for confirmation in a review pop-up showing the destination, the total per network and the number of payments",
+      "LI.FI bridges check the refund address on every CCTP route, not only routes that swap first",
+      "LI.FI bridges of a native coin refuse a smart-contract recipient, which would receive the wrapped token instead of the coin",
+      "The public install script now removes the private build helper from the right section of the package list",
+      "Preview only: no funded swap, bridge or key sweep was sent, and independent audit remains required before publishing",
+    ],
+  },
+  {
     version: "v1.16.1",
     date: "2026-12-06",
     changes: [
