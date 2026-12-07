@@ -79,9 +79,28 @@ export async function readWalletRpcRequest(request: Request): Promise<string> {
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+  let parsed: unknown;
   try {
-    return JSON.stringify(validateRpcPayload(JSON.parse(new TextDecoder().decode(bytes))));
-  } catch { throw new RpcRequestError("Invalid or unsupported wallet RPC request", 400); }
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
+    return JSON.stringify(validateRpcPayload(parsed));
+  } catch {
+    // Server-side record of what was refused; the client still gets the masked message.
+    console.warn(`[rpc-guard] refused: ${refusedMethodNames(parsed)}`);
+    throw new RpcRequestError("Invalid or unsupported wallet RPC request", 400);
+  }
+}
+
+/** Method names only, never parameters: params can hold addresses, calldata or signed payments. */
+export function refusedMethodNames(raw: unknown): string {
+  if (raw === undefined) return "(unreadable body)";
+  const items = Array.isArray(raw) ? raw : [raw];
+  if (!items.length) return "(empty batch)";
+  const names = items.slice(0, 5).map((item) => {
+    const method = item && typeof item === "object" ? (item as { method?: unknown }).method : undefined;
+    // The name is caller-supplied, so only a plain short identifier is ever written to the log.
+    return typeof method === "string" && /^[A-Za-z0-9_]{1,40}$/.test(method) ? method : "(malformed)";
+  });
+  return names.join(",") + (items.length > 5 ? `,+${items.length - 5} more` : "");
 }
 
 export async function relayWalletRpc(request: Request, upstream: () => { url: string; headers: Record<string, string> }) {

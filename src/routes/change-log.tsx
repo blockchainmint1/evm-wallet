@@ -18,6 +18,7 @@ const ENTRIES: ChangelogEntry[] = [
       "Fixed a \"server response 400 … Invalid or unsupported wallet RPC request\" error that could appear while waiting for an approval or payment to confirm. The wallet's request filter was refusing one read-only block lookup that the confirmation wait sometimes needs",
       "The filter change only widens one read-only lookup (a block with its transactions); signing, sending, fees and the list of allowed request types are otherwise unchanged",
       "If you saw this error during a swap or bridge, your approval may already have confirmed: check the explorer, then press Review again",
+      "When the request filter refuses a lookup, the server now records the name of that lookup (never its contents, addresses or payments) so a refusal can be diagnosed quickly",
     ],
   },
   {

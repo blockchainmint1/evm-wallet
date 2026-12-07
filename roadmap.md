@@ -98,4 +98,6 @@ Hardware signing and funded on-chain completion cannot be exercised without the 
 
 ## Confirmation-wait error (v1.16.3)
 - [x] Request filter accepts the full-block lookup used while waiting for a confirmation
-- [ ] Owner: retry a small token bridge on the live site after v1.16.3 is published
+- [x] Server-side record of refused lookup names (auditor follow-up)
+- [x] Publish v1.16.3 to the live site (owner asked 2026-12-07)
+- [ ] Owner: retry a small token bridge on the live site
