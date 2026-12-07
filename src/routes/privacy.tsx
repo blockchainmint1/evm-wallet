@@ -7,10 +7,10 @@ export const Route = createFileRoute("/privacy")({
     links: [{ rel: "canonical", href: "https://evm.honest.money/privacy" }],
     meta: [
       { title: "Privacy — EVM Wallet" },
-      { name: "description", content: "How EVM Wallet protects local keys and uses hosted RPC connections, LI.FI, THORChain, and visitor analytics." },
+      { name: "description", content: "How EVM Wallet protects local keys and uses hosted RPC connections, LI.FI and THORChain; visitor analytics is off." },
       { property: "og:title", content: "Privacy — EVM Wallet" },
       { property: "og:url", content: "https://evm.honest.money/privacy" },
-      { property: "og:description", content: "Local key storage, hosted network connections, swap services, and visitor analytics." },
+      { property: "og:description", content: "Local key storage, hosted network connections, swap services, and no visitor analytics." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -79,14 +79,14 @@ function PrivacyPage() {
             <h2 className="mb-2 font-mono text-base font-semibold uppercase tracking-widest text-foreground">
               Visitor analytics & camera
             </h2>
-            <p>The published site has Lovable visitor analytics and click tracking enabled as of this update.
-              Analytics records visits, page paths, referring sources, country, browser, device type, timing,
-              performance, errors, and clicks. It uses no cookies, stores nothing on your device, does not
-              retain visitor IP addresses, and cannot identify returning visitors. Detailed data is kept for
-              90 days and daily summaries for one year. The editor preview is not counted.
+            <p>Visitor analytics and click tracking are turned off for the published site as of 7 December 2026,
+              so the hosting platform's analytics script no longer records visits, clicks or errors here.
+              Data recorded before that date follows the platform's retention: detailed data for 90 days and
+              daily summaries for one year. That earlier recording used no cookies and did not retain visitor
+              IP addresses.
               The wallet itself saves encrypted wallet data and custom tokens in browser storage.
               The QR scanner uses your camera with permission; camera frames are decoded locally.</p>
-            <p className="mt-2">Published error reporting can send an error’s message and stack trace to the hosted event service. Those details can include public transaction information if an error contains it. We have not verified downstream storage or all reporting behavior. Hosting protection may also set a Cloudflare security cookie; the analytics script itself is cookie-free.</p>
+            <p className="mt-2">Hosting protection may still set a strictly necessary hosting or Cloudflare security cookie. We have not independently verified the hosting platform's behavior beyond its published description.</p>
           </div>
 
           <div>

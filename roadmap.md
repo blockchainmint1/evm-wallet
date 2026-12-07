@@ -94,3 +94,4 @@ Hardware signing and funded on-chain completion cannot be exercised without the 
 - [x] Public install script removes the private helper from devDependencies
 - [ ] Excluding the scanner page from visitor/error reporting: hosting has no per-page switch; only site-wide settings exist (owner decision)
 - [ ] Server request limit (P5), funded LI.FI swap/bridge incl. token approval and an aged route, funded key sweep, auditor sign-off
+- [x] Owner decision (2026-12-07): visitor analytics and click tracking turned off site-wide, per auditor recommendation; privacy page updated
